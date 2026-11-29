@@ -9,6 +9,11 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 
 class loginform(AuthenticationForm):
+        error_messages = {
+            **AuthenticationForm.error_messages,
+            'invalid_login': 'Wrong username or password.',
+        }
+
         def __init__(self, *args, **kwargs):
             super(loginform, self).__init__(*args, **kwargs)
             self.fields['username'].widget.attrs.update({'placeholder': 'Enter your username' })

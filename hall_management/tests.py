@@ -5,6 +5,7 @@ from decimal import Decimal
 from smtplib import SMTPException
 from unittest.mock import patch
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core import mail
@@ -26,6 +27,65 @@ from .models import (
     staff,
 )
 from .views import _build_invoice, _build_invoice_pdf
+
+
+class LoginAttemptFeedbackTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username='login-feedback-user',
+            password='correct-password',
+        )
+
+    def test_invalid_credentials_show_generic_error_and_remaining_attempts(self):
+        response = self.client.post(
+            reverse('login'),
+            {'username': self.user.username, 'password': 'wrong-password'},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Wrong username or password.')
+        self.assertContains(response, '2 login attempts remaining.')
+
+        response = self.client.post(
+            reverse('login'),
+            {'username': self.user.username, 'password': 'wrong-password'},
+        )
+        self.assertContains(response, '1 login attempt remaining.')
+
+    def test_unknown_username_receives_same_generic_error(self):
+        response = self.client.post(
+            reverse('login'),
+            {'username': 'unknown-login-user', 'password': 'wrong-password'},
+        )
+
+        self.assertContains(response, 'Wrong username or password.')
+        self.assertContains(response, '2 login attempts remaining.')
+
+    def test_axes_lockout_shows_zero_attempts_remaining(self):
+        for _ in range(settings.AXES_FAILURE_LIMIT):
+            response = self.client.post(
+                reverse('login'),
+                {'username': self.user.username, 'password': 'wrong-password'},
+            )
+
+        self.assertEqual(response.status_code, settings.AXES_HTTP_RESPONSE_CODE)
+        self.assertContains(
+            response,
+            '0 login attempts remaining.',
+            status_code=settings.AXES_HTTP_RESPONSE_CODE,
+        )
+
+    def test_valid_credentials_still_sign_in(self):
+        response = self.client.post(
+            reverse('login'),
+            {'username': self.user.username, 'password': 'correct-password'},
+        )
+
+        self.assertRedirects(
+            response,
+            reverse('dashboard'),
+            fetch_redirect_response=False,
+        )
 
 
 class BookingFormTests(TestCase):

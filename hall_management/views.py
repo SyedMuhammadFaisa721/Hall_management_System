@@ -8,6 +8,7 @@ from html import unescape
 from smtplib import SMTPException
 
 from django.conf import settings
+from axes.helpers import get_failure_limit
 from django.shortcuts import get_object_or_404, render , redirect
 from django.contrib.auth import login, logout
 from django.contrib.auth import get_user_model
@@ -568,16 +569,30 @@ def build_booking_status_donut(total_count, status_counts):
 
 
 def log_in(request):
-        
+    remaining_attempts = None
+
     if request.method == "POST":
         form = loginform( request = request, data=request.POST)
         if form.is_valid():
             user = form.get_user()
             login(request , user)
             return redirect("dashboard")
+        if form.non_field_errors() and hasattr(request, "axes_failures_since_start"):
+            failure_limit = get_failure_limit(
+                request,
+                {'username': form.cleaned_data.get('username')},
+            )
+            remaining_attempts = max(
+                0,
+                failure_limit - request.axes_failures_since_start,
+            )
     else:
         form = loginform(request = request)
-    return render(request , 'login.html' , {'form': form})
+    return render(
+        request,
+        'login.html',
+        {'form': form, 'remaining_attempts': remaining_attempts},
+    )
 
 @require_POST
 def log_out(request):

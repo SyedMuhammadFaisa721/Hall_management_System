@@ -1162,3 +1162,25 @@
 :root[data-theme="light"] .modal-backdrop {
   background: rgba(41,37,31,.38);
 }
+
+@media (max-width: 700px) {
+  :root[data-theme="light"] .data-table tbody tr {
+    border-color: var(--border);
+    background: linear-gradient(145deg, var(--surface-raised), var(--surface));
+  }
+
+  :root[data-theme="light"] .data-table tbody td {
+    border-color: var(--border);
+  }
+
+  :root[data-theme="light"] .data-table tbody td::before {
+    color: var(--muted);
+  }
+
+  :root[data-theme="light"] #today_booking-list .today-bookings-table tbody td:nth-child(1),
+  :root[data-theme="light"] #today_booking-list .today-bookings-table tbody td:nth-child(8),
+  :root[data-theme="light"] #booking-list .data-table tbody td:nth-child(1),
+  :root[data-theme="light"] #booking-list .data-table tbody td:nth-child(8) {
+    color: var(--gold-dark);
+  }
+}

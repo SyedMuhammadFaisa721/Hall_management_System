@@ -34,34 +34,45 @@
         <h1 id="login-title">Welcome back</h1>
         <p class="login-intro">Sign in to continue to your venue workspace.</p>
 
-        <form method="POST" 
-        class="login-form" id="login-form">
-        {% csrf_token %}
-          <div class="field-group">
-            <label for="email">User Name</label>
-            {{ form.username }}
-          </div>
-          <div class="field-group">
-            <label for="password">Password</label>
-            <div class="password-field">
-              {{ form.password }}
-              <button class="password-toggle" type="button" data-password-toggle aria-label="Show password" aria-pressed="false">
-                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.5 12s3.3-6 9.5-6 9.5 6 9.5 6-3.3 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
-              </button>
+        {% if failure_limit %}
+          <p class="form-message visible" role="alert" aria-live="assertive">
+            Wrong username or password. You have 0 login attempts remaining.
+          </p>
+        {% else %}
+          <form method="POST" class="login-form" id="login-form">
+            {% csrf_token %}
+            <div class="field-group">
+              <label for="id_username">User Name</label>
+              {{ form.username }}
             </div>
-          </div>
-          <div class="form-options">
-            <label class="remember-option"><input type="checkbox" name="remember"><span>Remember this device</span></label>
-            <a href="mailto:events@royalpalace.pk?subject=HallMaster%20account%20access">Forgot password?</a>
-          </div>
-          <button class="sign-in-button" type="submit">Sign in <span aria-hidden="true">→</span></button>
-          <p class="form-message" id="form-message" role="status" aria-live="polite"></p>
-        </form>
+            <div class="field-group">
+              <label for="id_password">Password</label>
+              <div class="password-field">
+                {{ form.password }}
+                <button class="password-toggle" type="button" data-password-toggle aria-label="Show password" aria-pressed="false">
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.5 12s3.3-6 9.5-6 9.5 6 9.5 6-3.3 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="form-options">
+              <label class="remember-option"><input type="checkbox" name="remember"><span>Remember this device</span></label>
+              <a href="mailto:events@royalpalace.pk?subject=HallMaster%20account%20access">Forgot password?</a>
+            </div>
+            <button class="sign-in-button" type="submit">Sign in <span aria-hidden="true">→</span></button>
+            {% if form.non_field_errors %}
+              <p class="form-message visible" role="alert" aria-live="assertive">
+                {{ form.non_field_errors.0 }}
+                {% if remaining_attempts != None %}
+                  You have {{ remaining_attempts }} login attempt{{ remaining_attempts|pluralize }} remaining.
+                {% endif %}
+              </p>
+            {% endif %}
+          </form>
+        {% endif %}
 
         <div class="security-note"><span class="security-mark" aria-hidden="true">✓</span><span>Your workspace is protected with secure sign-in.</span></div>
       </div>
     </section>
   </main>
-  <noscript>HallMaster sign-in requires JavaScript.</noscript>
 </body>
 </html>

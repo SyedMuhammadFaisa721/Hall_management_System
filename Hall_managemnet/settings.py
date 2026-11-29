@@ -64,6 +64,7 @@ AUTHENTICATION_BACKENDS = [
     "axes.backends.AxesStandaloneBackend",
     "django.contrib.auth.backends.ModelBackend",
 ]
+AXES_LOCKOUT_TEMPLATE = "login.html"
 
 ROOT_URLCONF = 'Hall_managemnet.urls'
 handler403 = 'Hall_managemnet.urls.handler403'
