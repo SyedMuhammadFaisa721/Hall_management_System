@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Staff &amp; Roles | HallMaster{% endblock %}
 {% block page_content %}
 <header class="page-heading">
@@ -93,7 +94,7 @@
              </div>
         </div>
         <div class="table-scroll">
-            <table class="data-table">
+            <table class="data-table staff-directory-table">
                 <thead>
                     <tr>
                         <th>NAME</th>
@@ -105,20 +106,35 @@
                         <th>STATUS</th>
                         <th>Salary Status</th>
                         <th>LAST ACTIVE</th>
+                        <th>ACTIONS</th>
                     </tr>
                 </thead>
                 <tbody>
 					{% for staff in page_obj %}
                     <tr>
-                        <td><span class="cell-primary">{{ staff.staff_name }}</span><span class="cell-sub">{{ staff.staff_id }}</span></td>
-                        <td>{{ staff.staff_email }}</td>
-                        <td>{{ staff.category }}</td>
-                        <td>{{ staff.staff_number }}</td>
-                        <td>{{ staff.staff_role }}</td>
-                        <td>{{ staff.staff_join_date }}</td>
-                        <td><span class="status {{ staff.staff_status }}">{{ staff.staff_status|title }}</span></td>
-                        <td><span class="status {{ staff.Salary_status|lower }}">{{ staff.Salary_status|title }}</span></td>
-                        <td>Now</td>
+                        <td data-label="Name"><span class="cell-primary">{{ staff.staff_name }}</span><span class="cell-sub">{{ staff.staff_id }}</span></td>
+                        <td data-label="Email">{{ staff.staff_email }}</td>
+                        <td data-label="Category">{{ staff.category }}</td>
+                        <td data-label="Phone">{{ staff.staff_number }}</td>
+                        <td data-label="Role">{{ staff.staff_role }}</td>
+                        <td data-label="Joined">{{ staff.staff_join_date }}</td>
+                        <td data-label="Status"><span class="status {{ staff.staff_status }}">{{ staff.staff_status|title }}</span></td>
+                        <td data-label="Salary status"><span class="status {{ staff.Salary_status|lower }}">{{ staff.Salary_status|title }}</span></td>
+                        <td data-label="Last active">Now</td>
+                        <td data-label="Actions">
+                            <div class="table-actions">
+                                <a class="icon-button operation-action operation-action-view" href="{% url 'view_staff' staff.staff_id %}" aria-label="View {{ staff.staff_name }}" title="View staff">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+                                </a>
+                                <a class="icon-button operation-action operation-action-edit" href="{% url 'edit_staff' staff.staff_id %}" aria-label="Edit {{ staff.staff_name }}" title="Edit staff">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
+                                </a>
+                                {% if can_delete_records %}<button class="icon-button operation-action operation-action-delete" type="button" aria-label="Delete {{ staff.staff_name }}" title="Delete staff" data-delete-confirm data-delete-label="{{ staff.staff_name }}" data-delete-url="{% url 'delete_record' 'staff' staff.staff_id %}">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14M10 10v6m4-6v6"/></svg>
+                                </button>
+                                {% endif %}
+                            </div>
+                        </td>
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -252,6 +268,7 @@
 
 {% block page_scripts %}
 {{ block.super }}
+<link rel="stylesheet" href="{% static 'css/operations-tables.css' %}?v=3">
 <script defer>
     document.addEventListener('DOMContentLoaded', function () {
         const scrollPositionKey = 'staff-page-scroll-position';

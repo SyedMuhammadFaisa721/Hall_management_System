@@ -20,7 +20,7 @@
 
 {% if messages %}
 <div class="payment-alerts" aria-live="polite">
-	{% for message in messages %}<p class="payment-alert {{ message.tags }}">{{ message }}</p>{% endfor %}
+	{% for message in messages %}{% if 'record-delete' not in message.extra_tags %}<p class="payment-alert {{ message.tags }}">{{ message }}</p>{% endif %}{% endfor %}
 </div>
 {% endif %}
 
@@ -135,7 +135,7 @@
 		<div class="table-scroll">
 			<table class="data-table">
 				<thead>
-					<tr>
+					<tr class="payments-empty-row">
 						<th>PAYMENT ID</th>
 						<th>BOOKING ID</th>
 						<th>CUSTOMER</th>
@@ -146,25 +146,48 @@
 						<th>REMAINING</th>
 						<th>REFERENCE</th>
 						<th>STATUS</th>
+						<th>ACTIONS</th>
 					</tr>
 				</thead>
 				<tbody>
 					{% for payment in page_obj %}
 					<tr>
-						<td class="cell-primary">{{ payment.payment_id }}</td>
-						<td>{{ payment.booking_id }}</td>
-						<td class="cell-primary">{{ payment.booking.customer_name }}</td>
-						<td>{{ payment.payment_date }}</td>
-						<td>{{ payment.method }}</td>
-						<td class="cell-primary">Rs {{ payment.amount|intword|intcomma }}</td>
-						<td class="cell-primary">Rs {{ payment.booking.advance_amount|intword|intcomma }}</td>
-						<td class="cell-primary">Rs {{ payment.remaining_amount|intword|intcomma }}</td>
-						<td>{{ payment.refference_num }}</td>
-						<td><span class="status {{ payment.payment_status|lower }}">{{ payment.payment_status }}</span></td>
+						<td class="cell-primary" data-label="Payment ID">{{ payment.payment_id }}</td>
+						<td data-label="Booking ID">{{ payment.booking_id }}</td>
+						<td class="cell-primary" data-label="Customer">{{ payment.booking.customer_name }}</td>
+						<td data-label="Date">{{ payment.payment_date }}</td>
+						<td data-label="Method">{{ payment.method }}</td>
+						<td class="cell-primary" data-label="Amount">Rs {{ payment.amount|intword|intcomma }}</td>
+						<td class="cell-primary" data-label="Advance">Rs {{ payment.booking.advance_amount|intword|intcomma }}</td>
+						<td class="cell-primary" data-label="Remaining">Rs {{ payment.remaining_amount|intword|intcomma }}</td>
+						<td data-label="Reference">{{ payment.refference_num }}</td>
+						<td data-label="Status"><span class="status {{ payment.payment_status|lower }}">{{ payment.payment_status }}</span></td>
+						<td data-label="Actions">
+							<div class="table-actions">
+								<a class="icon-button payment-action payment-action-view" href="#payment-ledger" aria-label="View payment {{ payment.payment_id }}" title="View payment">
+									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+										<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/>
+										<circle cx="12" cy="12" r="2.5"/>
+									</svg>
+								</a>
+								<button class="icon-button payment-action payment-action-edit" type="button" aria-label="Edit payment {{ payment.payment_id }}" title="Edit payment">
+									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+										<path d="M12 20h9"/>
+										<path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/>
+									</svg>
+								</button>
+								{% if can_delete_records %}<button class="icon-button payment-action payment-action-delete" type="button" aria-label="Delete payment {{ payment.payment_id }}" title="Delete payment" data-delete-confirm data-delete-label="{{ payment.payment_id }}" data-delete-url="{% url 'delete_record' 'payment' payment.payment_id %}">
+									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+										<path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14M10 10v6m4-6v6"/>
+									</svg>
+								</button>
+								{% endif %}
+							</div>
+						</td>
 					</tr>
 					{% empty %}
 					<tr>
-						<td class="payment-empty-state" colspan="8">
+						<td class="payment-empty-state" colspan="11">
 							<strong>No payments recorded yet</strong>
 							<span>Payments will appear here once they have been added.</span>
 						</td>
@@ -216,7 +239,7 @@
 </section>
 {% endblock %}
 {% block page_scripts %}{{ block.super }}
-<link rel="stylesheet" href="{% static 'css/addpaymentform.css' %}">
+<link rel="stylesheet" href="{% static 'css/addpaymentform.css' %}?v=4">
 <script>
 	document.addEventListener('DOMContentLoaded', function () {
 		document.querySelectorAll('.payment-alert.success').forEach(function (alert) {

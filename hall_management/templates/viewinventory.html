@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Inventory Details | HallMaster{% endblock %}
+{% block page_key %}inventory{% endblock %}
+{% block page_content %}
+<div class="operations-page inventory-entry-page">
+	<nav class="operations-breadcrumb" aria-label="Breadcrumb"><a href="{% url 'inventory' %}">Inventory</a><span aria-hidden="true">/</span><span>{{ inventory_obj.inventory_name }}</span></nav>
+	<header class="operations-heading">
+		<div><span class="eyebrow">OPERATIONS <span class="operations-heading-dot"></span> STOCK CONTROL</span><h1>{{ inventory_obj.inventory_name }}</h1><p>Inventory item details</p></div>
+		<a class="text-button" href="{% url 'inventory' %}">Back to inventory</a>
+	</header>
+	<div class="operation-create-layout">
+		<section class="operation-form" aria-label="Inventory item details">
+			<div class="operation-form-section">
+				<div class="operation-field-grid">
+					<div class="operation-field"><span>Item name</span><strong>{{ inventory_obj.inventory_name }}</strong></div>
+					<div class="operation-field"><span>Category</span><strong>{{ inventory_obj.category.category_name }}</strong></div>
+					<div class="operation-field"><span>Total quantity</span><strong>{{ inventory_obj.inventory_quantity }}</strong></div>
+					<div class="operation-field"><span>Available quantity</span><strong>{{ inventory_obj.available_quantity }}</strong></div>
+					<div class="operation-field"><span>Damaged quantity</span><strong>{{ inventory_obj.damage_quantity }}</strong></div>
+				</div>
+			</div>
+			<div class="operation-form-footer"><a class="text-button" href="{% url 'inventory' %}">Back</a><a class="primary-button" href="{% url 'edit_inventory' inventory_obj.pk %}">Edit item</a></div>
+		</section>
+	</div>
+</div>
+{% endblock %}
+{% block page_scripts %}
+<link rel="stylesheet" href="{% static 'css/operations.css' %}">
+{{ block.super }}
+{% endblock %}

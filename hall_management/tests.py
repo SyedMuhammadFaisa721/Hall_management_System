@@ -6,6 +6,7 @@ from smtplib import SMTPException
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.core import mail
 from django.test import TestCase
 from django.test import override_settings
@@ -13,7 +14,17 @@ from django.urls import reverse
 from pypdf import PdfReader
 from urllib.parse import urlparse
 
-from .models import Hall_portion, Inventory, InventoryCategory, expense, newbooking, payment, staff
+from .models import (
+    BookingChangeHistory,
+    HallMasterWorkspaceSettings,
+    Hall_portion,
+    Inventory,
+    InventoryCategory,
+    expense,
+    newbooking,
+    payment,
+    staff,
+)
 from .views import _build_invoice, _build_invoice_pdf
 
 
@@ -50,6 +61,24 @@ class BookingFormTests(TestCase):
         }
         data.update(overrides)
         return data
+
+    def create_existing_booking(self, event_date):
+        booking = newbooking.objects.create(
+            customer_name='Existing Customer',
+            phone_number='03001234567',
+            nic_number='12345-1234567-9',
+            customer_email='existing@example.com',
+            event_name='Existing Wedding',
+            event_type='Wedding',
+            event_date=event_date,
+            event_guest=100,
+            hall_price=75000,
+            status='Confirmed',
+            event_time='Day',
+            payment_status='Pending',
+        )
+        booking.event_hall.add(self.portion)
+        return booking
 
     def invoice_url_for(self, booking):
         invoice_id = booking.booking_id.replace('BK-', 'INV-', 1)
@@ -216,6 +245,276 @@ class BookingFormTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'This field is required.')
         self.assertEqual(newbooking.objects.count(), 0)
+
+    def test_edit_booking_prefills_and_updates_booking_and_placeholder_payment(self):
+        event_date = date.today() + timedelta(days=30)
+        booking = self.create_existing_booking(event_date)
+        original_booking_id = booking.booking_id
+        original_created_at = booking.created_at
+        placeholder = payment.objects.create(
+            booking=booking,
+            method='cash',
+            amount=Decimal('75000.00'),
+            refference_num='None',
+            payment_status='Pending',
+        )
+        recorded_payment = payment.objects.create(
+            booking=booking,
+            method='cash',
+            amount=Decimal('5000.00'),
+            refference_num='TXN-123',
+            payment_status='Paid',
+        )
+        other_portion = Hall_portion.objects.create(
+            portion_name='B',
+            portion_capacity=200,
+        )
+
+        get_response = self.client.get(
+            reverse('edit_booking', args=[booking.booking_id])
+        )
+
+        self.assertEqual(get_response.status_code, 200)
+        self.assertContains(get_response, f'value="{booking.nic_number}"')
+        self.assertIn(str(self.portion.pk), get_response.context['selected_hall_ids'])
+
+        response = self.client.post(
+            reverse('edit_booking', args=[booking.booking_id]),
+            self.valid_booking_data(
+                customer_name='Updated Customer',
+                nic_number='12345-1234567-1',
+                event_date=event_date.isoformat(),
+                event_hall=[str(other_portion.pk)],
+                hall_price='80000',
+                status='Advance',
+                advance_amount='12000',
+                payment_method='Bank Transfer',
+            ),
+        )
+
+        self.assertRedirects(response, reverse('bookings'), fetch_redirect_response=False)
+        message_response = self.client.get(reverse('settings'))
+        self.assertContains(message_response, 'Booking Updated Successfully')
+        booking.refresh_from_db()
+        placeholder.refresh_from_db()
+        recorded_payment.refresh_from_db()
+        self.assertEqual(booking.booking_id, original_booking_id)
+        self.assertEqual(booking.created_at, original_created_at)
+        self.assertEqual(booking.customer_name, 'Updated Customer')
+        self.assertEqual(booking.advance_amount, 12000)
+        self.assertEqual(list(booking.event_hall.all()), [other_portion])
+        self.assertEqual(placeholder.amount, Decimal('80000.00'))
+        self.assertEqual(placeholder.method, 'Bank Transfer')
+        self.assertEqual(placeholder.payment_status, 'Advance')
+        self.assertEqual(recorded_payment.amount, Decimal('5000.00'))
+        self.assertEqual(recorded_payment.refference_num, 'TXN-123')
+        self.assertEqual(recorded_payment.payment_status, 'Paid')
+
+    def test_edit_booking_shows_availability_link_for_conflicts(self):
+        event_date = date.today() + timedelta(days=30)
+        booking = self.create_existing_booking(event_date)
+        self.create_existing_booking(event_date)
+
+        response = self.client.post(
+            reverse('edit_booking', args=[booking.booking_id]),
+            self.valid_booking_data(
+                customer_name='Should Not Be Saved',
+                event_date=event_date.isoformat(),
+                event_hall=[str(self.portion.pk)],
+            ),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'already have a booking')
+        self.assertContains(
+            response,
+            f'?date={event_date.isoformat()}#availability-calendar',
+        )
+        self.assertContains(response, 'value="12345-1234567-1"')
+        booking.refresh_from_db()
+        self.assertEqual(booking.customer_name, 'Existing Customer')
+
+    def test_edit_booking_allows_unchanged_past_event_date(self):
+        event_date = date(2020, 1, 1)
+        booking = self.create_existing_booking(event_date)
+        post_data = self.valid_booking_data(
+            customer_name='Updated Past Booking',
+            event_date=event_date.isoformat(),
+        )
+
+        with (
+            patch('hall_management.form.timezone.localdate', return_value=date(2026, 12, 21)),
+            patch('hall_management.views.timezone.localdate', return_value=date(2026, 12, 21)),
+        ):
+            response = self.client.post(
+                reverse('edit_booking', args=[booking.booking_id]),
+                post_data,
+            )
+
+        self.assertRedirects(response, reverse('bookings'), fetch_redirect_response=False)
+        booking.refresh_from_db()
+        self.assertEqual(booking.customer_name, 'Updated Past Booking')
+        self.assertEqual(booking.event_date, event_date)
+
+    def test_view_booking_displays_booking_data_and_selected_halls(self):
+        booking = self.create_existing_booking(date.today() + timedelta(days=30))
+
+        response = self.client.get(
+            reverse('view_booking', args=[booking.booking_id])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, booking.customer_name)
+        self.assertContains(response, booking.event_name)
+        self.assertContains(response, booking.booking_id)
+        self.assertIn(str(self.portion.pk), response.context['selected_hall_ids'])
+        self.assertEqual(response.context['form'].instance, booking)
+
+    def test_booking_change_history_counts_edits_and_identifies_owner_and_manager(self):
+        event_date = date.today() + timedelta(days=30)
+        changed_event_date = event_date + timedelta(days=1)
+        booking = self.create_existing_booking(event_date)
+        other_portion = Hall_portion.objects.create(
+            portion_name='B',
+            portion_capacity=200,
+        )
+        owner_group, _ = Group.objects.get_or_create(name='Hall Owner')
+        manager_group, _ = Group.objects.get_or_create(name='Manager')
+        user_model = get_user_model()
+        owner = user_model.objects.create_user(
+            username='history-owner',
+            first_name='Hall',
+            last_name='Owner',
+            password='test-password',
+        )
+        owner.groups.add(owner_group)
+        manager = user_model.objects.create_user(
+            username='history-manager',
+            first_name='Venue',
+            last_name='Manager',
+            password='test-password',
+        )
+        manager.groups.add(manager_group)
+
+        self.client.force_login(owner)
+        response = self.client.post(
+            reverse('edit_booking', args=[booking.booking_id]),
+            self.valid_booking_data(
+                customer_name='Owner Updated',
+                event_date=changed_event_date.isoformat(),
+                event_hall=[str(other_portion.pk)],
+            ),
+        )
+        self.assertRedirects(
+            response,
+            reverse('bookings'),
+            fetch_redirect_response=False,
+        )
+
+        self.client.force_login(manager)
+        manager_data = self.valid_booking_data(
+            customer_name='Owner Updated',
+            event_name='Manager Updated',
+            event_date=changed_event_date.isoformat(),
+            event_hall=[str(other_portion.pk)],
+        )
+        response = self.client.post(
+            reverse('edit_booking', args=[booking.booking_id]),
+            manager_data,
+        )
+        self.assertRedirects(
+            response,
+            reverse('bookings'),
+            fetch_redirect_response=False,
+        )
+
+        history = list(
+            BookingChangeHistory.objects.filter(booking=booking).order_by('changed_at'),
+        )
+        self.assertEqual(len(history), 2)
+        self.assertEqual(history[0].actor_role, 'Owner')
+        self.assertEqual(history[0].actor_name, 'Hall Owner')
+        self.assertEqual(history[1].actor_role, 'Manager')
+        self.assertEqual(history[1].actor_name, 'Venue Manager')
+        self.assertIn(
+            {
+                'field': 'Event hall',
+                'old': ['A'],
+                'new': ['B'],
+            },
+            history[0].changes,
+        )
+        self.assertIn(
+            {
+                'field': 'Event date',
+                'old': event_date.isoformat(),
+                'new': changed_event_date.isoformat(),
+            },
+            history[0].changes,
+        )
+        self.assertIn(
+            {
+                'field': 'Event name',
+                'old': 'Wedding Reception',
+                'new': 'Manager Updated',
+            },
+            history[1].changes,
+        )
+
+        response = self.client.get(
+            reverse('booking_change_history', args=[booking.booking_id]),
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Changed by Owner')
+        self.assertContains(response, 'Changed by Manager')
+        self.assertContains(response, 'Manager Updated')
+
+        response = self.client.get(
+            reverse('view_booking', args=[booking.booking_id]),
+        )
+        self.assertEqual(response.context['change_count'], 2)
+        self.assertContains(response, '2 changes')
+        self.assertContains(
+            response,
+            reverse('booking_change_history', args=[booking.booking_id]),
+        )
+
+        response = self.client.post(
+            reverse('edit_booking', args=[booking.booking_id]),
+            manager_data,
+        )
+        self.assertRedirects(
+            response,
+            reverse('bookings'),
+            fetch_redirect_response=False,
+        )
+        self.assertEqual(
+            BookingChangeHistory.objects.filter(booking=booking).count(),
+            2,
+        )
+
+    def test_booking_hall_history_formats_legacy_array_values_as_portions(self):
+        booking = self.create_existing_booking(date.today() + timedelta(days=30))
+        BookingChangeHistory.objects.create(
+            booking=booking,
+            changed_by=self.user,
+            actor_name=self.user.username,
+            actor_role='Owner',
+            changes=[{
+                'field': 'Event hall',
+                'old': "['A', 'D']",
+                'new': "['C', 'D']",
+            }],
+        )
+
+        response = self.client.get(
+            reverse('booking_change_history', args=[booking.booking_id]),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        for portion in ('Hall A', 'Hall D', 'Hall C'):
+            self.assertContains(response, portion)
+        self.assertNotContains(response, "['A', 'D']")
 
 
 class BookingSearchTests(TestCase):
@@ -405,7 +704,7 @@ class AvailabilityEventsTests(TestCase):
 
 
 class ReportsViewTests(TestCase):
-    def test_booking_history_page_renders_twenty_years_of_sample_data(self):
+    def test_booking_history_page_renders_thirty_live_data_rows(self):
         user_model = get_user_model()
         user = user_model.objects.create_user(
             username='booking-history-test',
@@ -418,8 +717,10 @@ class ReportsViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['page'], 'booking-history')
         self.assertContains(response, 'Annual booking history')
-        self.assertContains(response, 'Sample data')
-        self.assertEqual(response.content.count(b'data-history-year='), 20)
+        self.assertNotContains(response, 'Sample data')
+        self.assertContains(response, 'data-history-year=', count=30)
+        self.assertEqual(response.content.count(b'data-history-year='), 30)
+        self.assertContains(response, '30 years')
 
     def test_reports_page_handles_portion_name_filters(self):
         user_model = get_user_model()
@@ -856,6 +1157,223 @@ class InventoryFormTests(TestCase):
         self.assertEqual(Inventory.objects.count(), 0)
 
 
+class RecordEditViewTests(TestCase):
+    def setUp(self):
+        user_model = get_user_model()
+        self.user = user_model.objects.create_user(
+            username='record-edit-test',
+            password='test-password',
+        )
+        self.client.force_login(self.user)
+        self.category = InventoryCategory.objects.create(category_name='Seating')
+        self.expense_obj = expense.objects.create(
+            expense_title='Generator fuel',
+            expense_category='Electricity',
+            date=date(2026, 11, 14),
+            amount=2500,
+            paid_by='Hall manager',
+            status='Paid',
+        )
+        self.inventory_obj = Inventory.objects.create(
+            inventory_name='Banquet chair',
+            category=self.category,
+            inventory_quantity=10,
+            available_quantity=8,
+            damage_quantity=2,
+        )
+        self.staff_obj = staff.objects.create(
+            staff_name='Nina Khan',
+            staff_email='nina@example.com',
+            staff_number='03001234567',
+            staff_role='Accountant',
+            staff_nic_num='12345-1234567-1',
+            staff_status='Active',
+            staff_join_date=date(2026, 1, 2),
+            category='Finance',
+            Salary_status='Paid',
+        )
+
+    def test_expense_edit_prefills_updates_and_view_shows_saved_data(self):
+        response = self.client.get(
+            reverse('edit_expense', args=[self.expense_obj.expense_id]),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'value="2026-11-14"')
+        self.assertContains(response, 'value="Generator fuel"')
+
+        response = self.client.post(
+            reverse('edit_expense', args=[self.expense_obj.expense_id]),
+            {
+                'expense_title': 'Updated generator fuel',
+                'expense_category': 'Maintenance',
+                'date': '2026-11-15',
+                'amount': '3000',
+                'paid_by': 'Nina Khan',
+                'status': 'Pending',
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse('expenses'),
+            fetch_redirect_response=False,
+        )
+        self.expense_obj.refresh_from_db()
+        self.assertEqual(self.expense_obj.expense_title, 'Updated generator fuel')
+        self.assertEqual(self.expense_obj.amount, 3000)
+        self.assertEqual(self.expense_obj.status, 'Pending')
+
+        response = self.client.get(
+            reverse('view_expense', args=[self.expense_obj.expense_id]),
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Updated generator fuel')
+        self.assertContains(response, 'Rs 3000')
+
+    def test_inventory_edit_prefills_updates_and_view_shows_saved_data(self):
+        response = self.client.get(
+            reverse('edit_inventory', args=[self.inventory_obj.pk]),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Banquet chair')
+        self.assertContains(response, f'<option value="{self.category.pk}" selected>')
+
+        response = self.client.post(
+            reverse('edit_inventory', args=[self.inventory_obj.pk]),
+            {
+                'inventory_name': 'Round table',
+                'category': str(self.category.pk),
+                'inventory_quantity': '20',
+                'available_quantity': '15',
+                'damage_quantity': '5',
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse('inventory'),
+            fetch_redirect_response=False,
+        )
+        self.inventory_obj.refresh_from_db()
+        self.assertEqual(self.inventory_obj.inventory_name, 'Round table')
+        self.assertEqual(self.inventory_obj.inventory_quantity, 20)
+        self.assertEqual(self.inventory_obj.available_quantity, 15)
+
+        response = self.client.get(
+            reverse('view_inventory', args=[self.inventory_obj.pk]),
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Round table')
+        self.assertContains(response, '15')
+
+    def test_staff_edit_prefills_updates_and_view_shows_saved_data(self):
+        response = self.client.get(
+            reverse('edit_staff', args=[self.staff_obj.staff_id]),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, f'value="{self.staff_obj.staff_id}"')
+        self.assertContains(response, 'value="Nina Khan"')
+
+        response = self.client.post(
+            reverse('edit_staff', args=[self.staff_obj.staff_id]),
+            {
+                'staff_name': 'Nina Ahmed',
+                'staff_email': 'nina@example.com',
+                'staff_number': '03001234567',
+                'staff_role': 'Accountant',
+                'staff_nic_num': '12345-1234567-1',
+                'staff_status': 'Inactive',
+                'staff_join_date': '2026-01-02',
+                'category': 'Finance',
+                'Salary_status': 'Paid',
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse('staff'),
+            fetch_redirect_response=False,
+        )
+        self.staff_obj.refresh_from_db()
+        self.assertEqual(self.staff_obj.staff_name, 'Nina Ahmed')
+        self.assertEqual(self.staff_obj.staff_status, 'Inactive')
+
+        response = self.client.get(
+            reverse('view_staff', args=[self.staff_obj.staff_id]),
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Nina Ahmed')
+        self.assertContains(response, self.staff_obj.staff_id)
+
+    def test_existing_manager_can_edit_profile_without_changing_verified_email(self):
+        manager = staff.objects.create(
+            staff_name='Mariam Ali',
+            staff_email='mariam@example.com',
+            staff_number='03001234568',
+            staff_role='Manager',
+            staff_nic_num='12345-7654321-1',
+            staff_status='Active',
+            staff_join_date=date(2025, 6, 1),
+            category='Management',
+            Salary_status='Paid',
+            manager_email_verified=True,
+        )
+        get_user_model().objects.create_user(
+            username='mariam-manager',
+            email='mariam@example.com',
+            password='test-password',
+        )
+
+        response = self.client.post(
+            reverse('edit_staff', args=[manager.staff_id]),
+            {
+                'staff_name': 'Mariam Ahmed',
+                'staff_email': 'mariam@example.com',
+                'staff_number': '03001234568',
+                'staff_role': 'Manager',
+                'staff_nic_num': '12345-7654321-1',
+                'staff_status': 'Active',
+                'staff_join_date': '2025-06-01',
+                'category': 'Management',
+                'Salary_status': 'Paid',
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse('staff'),
+            fetch_redirect_response=False,
+        )
+        manager.refresh_from_db()
+        self.assertEqual(manager.staff_name, 'Mariam Ahmed')
+        self.assertTrue(manager.manager_email_verified)
+
+        response = self.client.post(
+            reverse('edit_staff', args=[manager.staff_id]),
+            {
+                'staff_name': 'Mariam Ahmed',
+                'staff_email': 'new-mariam@example.com',
+                'staff_number': '03001234568',
+                'staff_role': 'Manager',
+                'staff_nic_num': '12345-7654321-1',
+                'staff_status': 'Active',
+                'staff_join_date': '2025-06-01',
+                'category': 'Management',
+                'Salary_status': 'Paid',
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            'Manager email changes must go through the email verification process.',
+        )
+        manager.refresh_from_db()
+        self.assertEqual(manager.staff_email, 'mariam@example.com')
+
+
 @override_settings(MAILERS={
     'default': {
         'BACKEND': 'django.core.mail.backends.locmem.EmailBackend',
@@ -990,6 +1508,397 @@ class StaffManagerVerificationTests(TestCase):
         self.assertContains(response, 'The verification email could not be sent.')
         self.assertEqual(staff.objects.count(), 0)
         send_email.assert_called_once()
+
+
+class DeleteRecordTests(TestCase):
+    def setUp(self):
+        user_model = get_user_model()
+        self.owner = user_model.objects.create_user(
+            username='hall-owner-delete-test',
+            password='test-password',
+        )
+        hall_owner_group, _ = Group.objects.get_or_create(name='Hall Owner')
+        self.owner.groups.add(hall_owner_group)
+        self.client.force_login(self.owner)
+
+    def create_booking(self):
+        return newbooking.objects.create(
+            customer_name='Delete Test Customer',
+            phone_number='03001234567',
+            nic_number='12345-1234567-1',
+            customer_email='delete-test@example.com',
+            event_name='Delete Test Event',
+            event_type='Wedding',
+            event_date=date.today() + timedelta(days=1),
+            event_guest=20,
+            hall_price=50000,
+            status='Confirmed',
+            event_time='Day',
+        )
+
+    def test_hall_owner_can_delete_each_supported_record_type(self):
+        booking = self.create_booking()
+        payment_record = payment.objects.create(
+            booking=booking,
+            method='cash',
+            amount=Decimal('50000.00'),
+            refference_num='DELETE-TEST',
+            payment_status='paid',
+        )
+        expense_record = expense.objects.create(
+            expense_title='Delete test expense',
+            expense_category='Maintenance',
+            date=date.today(),
+            amount=1000,
+            paid_by='Owner',
+            status='Paid',
+        )
+        staff_record = staff.objects.create(
+            staff_name='Delete Test Staff',
+            staff_email='delete-staff@example.com',
+            staff_number='03001234567',
+            staff_role='Worker',
+            staff_nic_num='12345-1234567-2',
+            staff_status='Active',
+        )
+        category = InventoryCategory.objects.create(category_name='Delete tests')
+        inventory_record = Inventory.objects.create(
+            inventory_name='Delete test item',
+            category=category,
+            inventory_quantity=1,
+            available_quantity=1,
+            damage_quantity=0,
+        )
+        records = (
+            ('payment', payment_record, 'payments', payment),
+            ('expense', expense_record, 'expenses', expense),
+            ('staff', staff_record, 'staff', staff),
+            ('inventory', inventory_record, 'inventory', Inventory),
+        )
+
+        for record_type, record, destination, model in records:
+            with self.subTest(record_type=record_type):
+                response = self.client.post(
+                    reverse('delete_record', args=[record_type, record.pk]),
+                )
+
+                self.assertRedirects(response, reverse(destination), fetch_redirect_response=False)
+                self.assertFalse(model.objects.filter(pk=record.pk).exists())
+
+    def test_booking_delete_also_deletes_related_payments(self):
+        booking = self.create_booking()
+        payment_record = payment.objects.create(
+            booking=booking,
+            method='cash',
+            amount=Decimal('50000.00'),
+            refference_num='DELETE-BOOKING-TEST',
+            payment_status='paid',
+        )
+
+        response = self.client.post(
+            reverse('delete_record', args=['booking', booking.booking_id]),
+        )
+
+        self.assertRedirects(response, reverse('bookings'), fetch_redirect_response=False)
+        self.assertFalse(newbooking.objects.filter(pk=booking.pk).exists())
+        self.assertFalse(payment.objects.filter(pk=payment_record.pk).exists())
+
+    def test_delete_shows_success_message_after_redirect(self):
+        staff_record = staff.objects.create(
+            staff_name='Delete Message Staff',
+            staff_email='delete-message@example.com',
+            staff_number='03001234567',
+            staff_role='Worker',
+            staff_nic_num='12345-1234567-4',
+            staff_status='Active',
+        )
+
+        response = self.client.post(
+            reverse('delete_record', args=['staff', staff_record.staff_id]),
+            follow=True,
+        )
+
+        self.assertContains(response, 'Deleted successfully.')
+        self.assertContains(response, 'class="toast success"')
+
+    def test_non_owner_cannot_delete_records(self):
+        user = get_user_model().objects.create_user(
+            username='regular-delete-test',
+            password='test-password',
+        )
+        self.client.force_login(user)
+        booking = self.create_booking()
+
+        response = self.client.post(
+            reverse('delete_record', args=['booking', booking.booking_id]),
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertContains(response, 'Only Hall Owner can access this action.', status_code=403)
+        self.assertTrue(newbooking.objects.filter(pk=booking.pk).exists())
+
+    def test_delete_endpoint_rejects_get_requests(self):
+        booking = self.create_booking()
+
+        response = self.client.get(
+            reverse('delete_record', args=['booking', booking.booking_id]),
+        )
+
+        self.assertEqual(response.status_code, 405)
+        self.assertTrue(newbooking.objects.filter(pk=booking.pk).exists())
+
+
+class ComplaintCentreTemplateTests(TestCase):
+    def test_complaint_centre_renders_empty_state_without_sample_complaints(self):
+        user = get_user_model().objects.create_user(
+            username='complaint-centre-test',
+            password='test-password',
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(reverse('complain_box'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Complaint centre')
+        self.assertContains(response, 'OWNER &amp; MANAGER INBOX')
+        self.assertContains(response, 'No complaints have been submitted yet.')
+        self.assertNotContains(response, 'Air conditioning was not working')
+        self.assertNotContains(response, 'Delay in dinner service')
+        self.assertNotContains(response, 'Create complaint')
+        self.assertNotContains(response, 'Log a complaint')
+        self.assertContains(response, 'complain-box.css')
+
+
+class SettingsPageFrontendTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username='settings-page-test',
+            password='test-password',
+            first_name='Settings',
+            last_name='Tester',
+            email='settings@example.com',
+        )
+        self.client.force_login(self.user)
+
+    def account_payload(self, **overrides):
+        data = {
+            'username': 'updated-settings-user',
+            'profile_name': 'Updated Settings User',
+            'profile_email': 'updated-settings@example.com',
+            'phone': '+923001112233',
+            'email_notifications': 'on',
+            'booking_alerts': 'on',
+            'payment_alerts': 'on',
+            'desktop_sidebar': 'on',
+        }
+        data.update(overrides)
+        return data
+
+    def workspace_payload(self, **overrides):
+        data = {
+            'venue_name': 'Updated Hall',
+            'venue_phone': '+92211234567',
+            'venue_email': 'venue@example.com',
+            'venue_capacity': '450',
+            'venue_address': '12 Main Road',
+            'venue_city': 'Lahore',
+            'booking_duration': '5',
+            'advance_percent': '25',
+            'default_status': 'Confirmed',
+            'cancellation_policy': 'Deposits can be refunded within 14 days.',
+            'currency': 'PKR',
+            'payment_methods': 'Cash, bank transfer',
+            'invoice_prefix': 'HALL-',
+            'tax_rate': '5.00',
+            'payment_terms': '21',
+        }
+        data.update(overrides)
+        return data
+
+    def test_settings_page_renders_frontend_preview_sections(self):
+
+        response = self.client.get(reverse('settings'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Personal settings')
+        self.assertContains(response, 'Venue information')
+        self.assertContains(response, 'Notifications')
+        self.assertContains(response, 'Username')
+        self.assertContains(response, 'Confirm new password')
+        self.assertContains(response, 'Show new password')
+        self.assertContains(response, 'Show confirm password')
+        self.assertContains(response, 'Shared workspace settings are read-only')
+        self.assertContains(response, 'disabled')
+        self.assertContains(response, 'css/settings.css')
+        self.assertContains(response, 'javascript/settings.js')
+
+    def test_user_can_save_profile_and_personal_preferences(self):
+        response = self.client.post(
+            reverse('settings'),
+            self.account_payload(),
+        )
+
+        self.assertRedirects(response, reverse('settings'), fetch_redirect_response=False)
+        self.user.refresh_from_db()
+        preferences = self.user.hallmaster_preferences
+        self.assertEqual(self.user.first_name, 'Updated')
+        self.assertEqual(self.user.last_name, 'Settings User')
+        self.assertEqual(self.user.username, 'updated-settings-user')
+        self.assertEqual(self.user.email, 'updated-settings@example.com')
+        self.assertEqual(preferences.phone, '+923001112233')
+        self.assertTrue(preferences.email_notifications)
+        self.assertFalse(preferences.reminder_alerts)
+
+    def test_user_cannot_take_an_existing_username(self):
+        get_user_model().objects.create_user(
+            username='taken-settings-name',
+            password='test-password',
+        )
+
+        response = self.client.post(
+            reverse('settings'),
+            self.account_payload(username='TAKEN-SETTINGS-NAME'),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'This username is already in use.')
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.username, 'settings-page-test')
+
+    def test_only_manager_or_admin_can_save_shared_workspace_settings(self):
+        response = self.client.post(
+            reverse('settings'),
+            self.account_payload(**self.workspace_payload()),
+        )
+
+        self.assertRedirects(response, reverse('settings'), fetch_redirect_response=False)
+        self.assertFalse(
+            HallMasterWorkspaceSettings.objects.filter(venue_name='Updated Hall').exists()
+        )
+
+        manager_group, _ = Group.objects.get_or_create(name='Manager')
+        self.user.groups.add(manager_group)
+        response = self.client.post(
+            reverse('settings'),
+            self.account_payload(**self.workspace_payload()),
+        )
+
+        self.assertRedirects(response, reverse('settings'), fetch_redirect_response=False)
+        workspace_settings = HallMasterWorkspaceSettings.objects.get(pk=1)
+        self.assertEqual(workspace_settings.venue_name, 'Updated Hall')
+        self.assertEqual(workspace_settings.default_status, 'Confirmed')
+        self.assertEqual(str(workspace_settings.tax_rate), '5.00')
+
+    def test_settings_reject_mismatched_passwords(self):
+        response = self.client.post(
+            reverse('settings'),
+            self.account_payload(
+                new_password='B!lly-Wood-2026-Strong-Passphrase',
+                confirm_password='not-the-same-password',
+            ),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'The passwords do not match.')
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password('test-password'))
+
+    def test_settings_change_password_and_keep_current_session(self):
+        new_password = 'B!lly-Wood-2026-Strong-Passphrase'
+        response = self.client.post(
+            reverse('settings'),
+            self.account_payload(
+                new_password=new_password,
+                confirm_password=new_password,
+            ),
+        )
+
+        self.assertRedirects(response, reverse('settings'), fetch_redirect_response=False)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(new_password))
+        self.assertEqual(
+            self.client.session['_auth_user_id'],
+            str(self.user.pk),
+        )
+
+
+class UserDeletionTests(TestCase):
+    def setUp(self):
+        self.user_model = get_user_model()
+        self.owner = self.user_model.objects.create_user(
+            username='hall-owner-user-delete-test',
+            password='test-password',
+        )
+        hall_owner_group, _ = Group.objects.get_or_create(name='Hall Owner')
+        self.owner.groups.add(hall_owner_group)
+        self.client.force_login(self.owner)
+        self.target = self.user_model.objects.create_user(
+            username='target-user-delete-test',
+            password='test-password',
+        )
+
+    def test_hall_owner_can_delete_user(self):
+        response = self.client.post(reverse('delete_user', args=[self.target.pk]))
+
+        self.assertRedirects(response, reverse('users'), fetch_redirect_response=False)
+        self.assertFalse(self.user_model.objects.filter(pk=self.target.pk).exists())
+
+    def test_superuser_can_delete_user(self):
+        superuser = self.user_model.objects.create_superuser(
+            username='superuser-delete-test',
+            email='superuser-delete@example.com',
+            password='test-password',
+        )
+        self.client.force_login(superuser)
+
+        response = self.client.post(reverse('delete_user', args=[self.target.pk]))
+
+        self.assertRedirects(response, reverse('users'), fetch_redirect_response=False)
+        self.assertFalse(self.user_model.objects.filter(pk=self.target.pk).exists())
+
+    def test_users_page_shows_delete_action_for_superuser(self):
+        superuser = self.user_model.objects.create_superuser(
+            username='superuser-user-list-test',
+            email='superuser-user-list@example.com',
+            password='test-password',
+        )
+        self.client.force_login(superuser)
+
+        response = self.client.get(reverse('users'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            f'data-delete-url="{reverse("delete_user", args=[self.target.pk])}"',
+        )
+        self.assertNotContains(
+            response,
+            f'data-delete-url="{reverse("delete_user", args=[superuser.pk])}"',
+        )
+
+    def test_regular_user_cannot_delete_user(self):
+        regular_user = self.user_model.objects.create_user(
+            username='regular-user-delete-test',
+            password='test-password',
+        )
+        self.client.force_login(regular_user)
+
+        response = self.client.post(reverse('delete_user', args=[self.target.pk]))
+
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(self.user_model.objects.filter(pk=self.target.pk).exists())
+
+    def test_user_cannot_delete_their_own_account(self):
+        response = self.client.post(reverse('delete_user', args=[self.owner.pk]))
+
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(self.user_model.objects.filter(pk=self.owner.pk).exists())
+
+    def test_delete_user_endpoint_rejects_get_requests(self):
+        response = self.client.get(reverse('delete_user', args=[self.target.pk]))
+
+        self.assertEqual(response.status_code, 405)
+        self.assertTrue(self.user_model.objects.filter(pk=self.target.pk).exists())
 
 
 class InvoiceTemplateTests(TestCase):

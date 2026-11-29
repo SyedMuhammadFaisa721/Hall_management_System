@@ -5,6 +5,7 @@
 {% block page_scripts %}
 {{ block.super }}
 <link rel="stylesheet" href="{% static 'css/invoice-template.css' %}">
+<link rel="stylesheet" href="{% static 'css/operations-tables.css' %}?v=3">
 <script>
 	function openInvoicePopup(url) {
 		const popupWidth = Math.min(window.screen.availWidth || 1100, 1100);
@@ -93,7 +94,7 @@
 		</form>
 
 		<div class="table-scroll">
-			<table class="data-table">
+			<table class="data-table invoice-register-table">
 				<thead>
 					<tr>
 						<th>INVOICE ID</th>
@@ -105,27 +106,37 @@
 						<th>PAID</th>
 						<th>REMAINING</th>
 						<th>STATUS</th>
-						<th>ACTION</th>
+						<th>ACTIONS</th>
 					</tr>
 				</thead>
 				<tbody>
 					{% for invoice in invoice_list %}
 					<tr>
-						<td class="cell-primary"><a href="{% url 'invoice_detail' invoice.invoice_id %}">{{ invoice.invoice_id }}</a></td>
-						<td class="cell-primary">{{ invoice.customer }}</td>
-						<td>{{ invoice.booking }}</td>
-						<td>{{ invoice.issued }}</td>
-						<td>{{ invoice.due }}</td>
-						<td>Rs {{ invoice.total }}</td>
-						<td>Rs {{ invoice.paid }}</td>
-						<td class="cell-primary">Rs {{ invoice.balance }}</td>
-						<td><span class="status {{ invoice.status }}">{{ invoice.status|capfirst }}</span></td>
-						<td>
-							<a class="text-button" href="{% url 'invoice_detail' invoice.invoice_id %}?popup=1" target="invoicePopup" onclick="return openInvoicePopup(this.href)" aria-label="See invoice {{ invoice.invoice_id }}">See invoice</a>
+						<td class="cell-primary" data-label="Invoice ID"><a href="{% url 'invoice_detail' invoice.invoice_id %}">{{ invoice.invoice_id }}</a></td>
+						<td class="cell-primary" data-label="Customer">{{ invoice.customer }}</td>
+						<td data-label="Booking">{{ invoice.booking }}</td>
+						<td data-label="Issued">{{ invoice.issued }}</td>
+						<td data-label="Due date">{{ invoice.due }}</td>
+						<td data-label="Total">Rs {{ invoice.total }}</td>
+						<td data-label="Paid">Rs {{ invoice.paid }}</td>
+						<td class="cell-primary" data-label="Remaining">Rs {{ invoice.balance }}</td>
+						<td data-label="Status"><span class="status {{ invoice.status }}">{{ invoice.status|capfirst }}</span></td>
+						<td data-label="Actions">
+							<div class="table-actions">
+								<a class="icon-button operation-action operation-action-view" href="{% url 'invoice_detail' invoice.invoice_id %}?popup=1" target="invoicePopup" onclick="return openInvoicePopup(this.href)" aria-label="See invoice {{ invoice.invoice_id }}" title="See invoice">
+									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+								</a>
+								<button class="icon-button operation-action operation-action-edit" type="button" aria-label="Edit invoice {{ invoice.invoice_id }}" title="Edit invoice">
+									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
+								</button>
+								<button class="icon-button operation-action operation-action-delete" type="button" aria-label="Invoice deletion unavailable" title="Invoices are generated from bookings. Delete the booking instead." disabled aria-disabled="true">
+									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14M10 10v6m4-6v6"/></svg>
+								</button>
+							</div>
 						</td>
 					</tr>
 					{% empty %}
-					<tr>
+					<tr class="invoice-empty-row">
 						<td colspan="10" class="cell-sub">
 							{% if total_invoices %}
 							No invoices match your search or status filter.

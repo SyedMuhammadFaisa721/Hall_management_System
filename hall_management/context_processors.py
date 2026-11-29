@@ -1,4 +1,5 @@
 from django.utils import timezone
+from .permissions import can_delete_records
 
 
 def greeting_context(request):
@@ -12,4 +13,7 @@ def greeting_context(request):
     else:
         greeting = "GOOD NIGHT"
 
-    return {"greeting": greeting}
+    return {
+        "greeting": greeting,
+        "can_delete_records": can_delete_records(request.user),
+    }

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Expense Details | HallMaster{% endblock %}
+{% block page_key %}expenses{% endblock %}
+{% block page_content %}
+<div class="operations-page expense-entry-page">
+	<nav class="operations-breadcrumb" aria-label="Breadcrumb"><a href="{% url 'expenses' %}">Expenses</a><span aria-hidden="true">/</span><span>{{ expense_obj.expense_id }}</span></nav>
+	<header class="operations-heading">
+		<div><span class="eyebrow">FINANCE <span class="operations-heading-dot"></span> EXPENSE LEDGER</span><h1>{{ expense_obj.expense_title }}</h1><p>Expense {{ expense_obj.expense_id }}</p></div>
+		<a class="text-button" href="{% url 'expenses' %}">Back to expenses</a>
+	</header>
+	<div class="operation-create-layout">
+		<section class="operation-form" aria-label="Expense details">
+			<div class="operation-form-section">
+				<div class="operation-field-grid">
+					<div class="operation-field"><span>Expense ID</span><strong>{{ expense_obj.expense_id }}</strong></div>
+					<div class="operation-field"><span>Title</span><strong>{{ expense_obj.expense_title }}</strong></div>
+					<div class="operation-field"><span>Category</span><strong>{{ expense_obj.expense_category }}</strong></div>
+					<div class="operation-field"><span>Date</span><strong>{{ expense_obj.date|date:"M j, Y" }}</strong></div>
+					<div class="operation-field"><span>Amount</span><strong>Rs {{ expense_obj.amount }}</strong></div>
+					<div class="operation-field"><span>Paid by</span><strong>{{ expense_obj.paid_by }}</strong></div>
+					<div class="operation-field"><span>Status</span><strong>{{ expense_obj.status }}</strong></div>
+				</div>
+			</div>
+			<div class="operation-form-footer"><a class="text-button" href="{% url 'expenses' %}">Back</a><a class="primary-button" href="{% url 'edit_expense' expense_obj.expense_id %}">Edit expense</a></div>
+		</section>
+	</div>
+</div>
+{% endblock %}
+{% block page_scripts %}
+<link rel="stylesheet" href="{% static 'css/operations.css' %}">
+{{ block.super }}
+{% endblock %}

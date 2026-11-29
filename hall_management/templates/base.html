@@ -17,8 +17,8 @@
   </script>
   <title>{% block title %}Dashboard | HallMaster{% endblock %}</title>
   {% load static %}
-  <link rel="icon" type="image/svg+xml" href="{% static 'images/favicon.svg' %}">
-  <link rel="stylesheet" href="{% static 'css/hallmaster.css' %}?v=24">
+  <link rel="icon" type="image/svg+xml" href="{% static 'images/favicon.svg' %}?v=2">
+  <link rel="stylesheet" href="{% static 'css/hallmaster.css' %}?v=25">
   <link rel="stylesheet" href="{% static 'css/select-picker.css' %}?v=2">
   {% block page_scripts %}
   <script defer>
@@ -118,6 +118,7 @@
   <script defer src="{% static 'javascript/select-picker.js' %}?v=3"></script>
   {% endblock %}
   <link rel="stylesheet" href="{% static 'css/theme.css' %}?v=11">
+  <link rel="stylesheet" href="{% static 'css/delete-confirmation.css' %}?v=2">
 </head>
 <body data-page="{% block page_key %}{{ page|default:'dashboard' }}{% endblock %}">
 {% block content %}
@@ -162,7 +163,7 @@
         <span class="nav-label">Hall Inventory</span>
         </a>
         <a class="nav-link {% if page == 'users' %}active{% endif %}" href="{% url 'users' %}" {% if page == 'users' %}aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 21c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5M17 11a3 3 0 1 0-2-5.2M17 15c2.6.5 4.5 2.9 4.5 6"/></svg></span><span class="nav-label">Users</span></a>
-        <a class="nav-link {% if page == 'notifications' %}active{% endif %}" href="{% url 'notifications' %}" {% if page == 'notifications' %}aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/></svg></span><span class="nav-label">Notifications</span></a>
+        <a class="nav-link {% if page == 'complain-box' %}active{% endif %}" href="{% url 'complain_box' %}" {% if page == 'complain-box' %}aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.6L3 21l1.9-5.6A8.5 8.5 0 1 1 21 11.5Z"/><path d="M12 8v4m0 4h.01"/></svg></span><span class="nav-label">Complain Box</span></a>
         <a class="nav-link {% if page == 'settings' %}active{% endif %}" href="{% url 'settings' %}" {% if page == 'settings' %}aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.5 1.5-2.8 2.8-1.6-1.6a7 7 0 0 1-2 .8V21h-4v-2.4a7 7 0 0 1-2-.8L7 19.4l-2.8-2.8 1.6-1.6a7 7 0 0 1-.8-2H2.5v-4h2.4a7 7 0 0 1 .8-2L4.1 5.4 7 2.6l1.6 1.6a7 7 0 0 1 2-.8V1h4v2.4a7 7 0 0 1 2 .8l1.6-1.6L21 5.4l-1.6 1.6a7 7 0 0 1 .8 2h2.3v4h-2.3a7 7 0 0 1-.8 2Z"/></svg></span><span class="nav-label">Settings</span></a>
       </div>
     </nav>
@@ -187,7 +188,7 @@
             <span>Night</span>
           </button>
         </div>
-        <a class="icon-button notification-button" href="{% url 'notifications' %}" aria-label="Notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/></svg><i class="notification-badge"></i></a>
+        <a class="icon-button notification-button" href="{% url 'complain_box' %}" aria-label="Complain Box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.6L3 21l1.9-5.6A8.5 8.5 0 1 1 21 11.5Z"/><path d="M12 8v4m0 4h.01"/></svg><i class="notification-badge"></i></a>
         <a class="primary-button topbar-action" href="{% url 'bookingform' %}">+ New booking</a>
         <div class="profile-wrap"><button class="profile-button" type="button" aria-expanded="false" aria-controls="profileDropdown">
         <span class="avatar">
@@ -196,7 +197,7 @@
           {% endif %}
 
         </span>
-        <span class="profile-copy"><strong>{{ user.first_name }} {{ user.last_name }}</strong><span>{% if user.is_superuser %}Administrator{% else %}{% with role_groups=user.groups.all %}{% if role_groups %}{% for group in role_groups %}{{ group.name|title }}{% if not forloop.last %}, {% endif %}{% endfor %}{% elif user.is_staff %}Staff{% else %}Member{% endif %}{% endwith %}{% endif %}</span></span><svg class="profile-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button><nav class="dropdown profile-menu" id="profileDropdown" aria-label="Account menu"><a href="{% url 'notifications' %}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/></svg>Notifications</a><a href="{% url 'settings' %}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.5 1.5-2.8 2.8-1.6-1.6a7 7 0 0 1-2 .8V21h-4v-2.4a7 7 0 0 1-2-.8L7 19.4l-2.8-2.8 1.6-1.6a7 7 0 0 1-.8-2H2.5v-4h2.4a7 7 0 0 1 .8-2L4.1 5.4 7 2.6l1.6 1.6a7 7 0 0 1 2-.8V1h4v2.4a7 7 0 0 1 2 .8l1.6-1.6L21 5.4l-1.6 1.6a7 7 0 0 1 .8 2h2.3v4h-2.3a7 7 0 0 1-.8 2Z"/></svg>Account settings</a><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>Log out</button></form></nav></div>
+        <span class="profile-copy"><strong>{{ user.first_name }} {{ user.last_name }}</strong><span>{% if user.is_superuser %}Administrator{% else %}{% with role_groups=user.groups.all %}{% if role_groups %}{% for group in role_groups %}{{ group.name|title }}{% if not forloop.last %}, {% endif %}{% endfor %}{% elif user.is_staff %}Staff{% else %}Member{% endif %}{% endwith %}{% endif %}</span></span><svg class="profile-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button><nav class="dropdown profile-menu" id="profileDropdown" aria-label="Account menu"><a href="{% url 'complain_box' %}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/></svg>Complain Box</a><a href="{% url 'settings' %}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.5 1.5-2.8 2.8-1.6-1.6a7 7 0 0 1-2 .8V21h-4v-2.4a7 7 0 0 1-2-.8L7 19.4l-2.8-2.8 1.6-1.6a7 7 0 0 1-.8-2H2.5v-4h2.4a7 7 0 0 1 .8-2L4.1 5.4 7 2.6l1.6 1.6a7 7 0 0 1 2-.8V1h4v2.4a7 7 0 0 1 2 .8l1.6-1.6L21 5.4l-1.6 1.6a7 7 0 0 1 .8 2h2.3v4h-2.3a7 7 0 0 1-.8 2Z"/></svg>Account settings</a><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>Log out</button></form></nav></div>
       </div>
     </header>
     <main class="content-wrap">{% block page_content %}{% endblock %}</main>
@@ -205,6 +206,56 @@
   </div>
 </div>
 {% endblock %}
+{% if messages %}
+  <div class="toast-stack" aria-live="polite" aria-relevant="additions">
+    {% for message in messages %}
+      <div class="toast {{ message.tags|default:'success' }}" role="status">
+        <span class="toast-mark" aria-hidden="true">{% if 'error' in message.tags %}!{% else %}OK{% endif %}</span>
+        <div>
+          <strong>
+            {% if 'error' in message.tags %}Error
+            {% elif 'warning' in message.tags %}Warning
+            {% elif 'info' in message.tags %}Info
+            {% else %}Success{% endif %}
+          </strong>
+          <span>{{ message }}</span>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+  <script>
+    document.querySelectorAll('.toast-stack .toast').forEach(function (toast) {
+      window.setTimeout(function () {
+        toast.classList.add('toast-dismissed');
+        window.setTimeout(function () {
+          toast.remove();
+        }, 300);
+      }, 4000);
+    });
+  </script>
+{% endif %}
+<div class="modal-backdrop delete-confirmation-backdrop" id="delete-confirmation" hidden>
+  <section class="modal delete-confirmation-modal" role="dialog" aria-modal="true" aria-labelledby="delete-confirmation-title" aria-describedby="delete-confirmation-message" tabindex="-1">
+    <header class="modal-head delete-confirmation-head">
+      <div class="delete-confirmation-heading">
+        <span class="delete-confirmation-icon" aria-hidden="true">!</span>
+        <h2 id="delete-confirmation-title">Delete this item?</h2>
+      </div>
+      <button class="modal-close" type="button" aria-label="Close delete confirmation" data-delete-close>&times;</button>
+    </header>
+    <form id="delete-confirmation-form" method="post" action="">
+      {% csrf_token %}
+      <div class="modal-body">
+        <p class="confirm-copy" id="delete-confirmation-message"></p>
+      </div>
+      <footer class="modal-foot delete-confirmation-foot">
+        <button class="text-button" type="button" data-delete-cancel>Cancel</button>
+        <button class="primary-button delete-confirmation-submit" type="submit">Confirm delete</button>
+      </footer>
+    </form>
+  </section>
+</div>
+<script src="{% static 'javascript/delete-confirmation.js' %}?v=2"></script>
 <script src="{% static 'javascript/theme.js' %}?v=2"></script>
 </body>
 </html>

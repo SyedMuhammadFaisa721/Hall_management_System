@@ -1,0 +1,271 @@
+.operation-action-edit { color: var(--blue); }
+.operation-action-delete { color: #e56b6f; }
+.operation-action:hover { border-color: var(--border-strong); background: rgba(255,255,255,.055); }
+button.operation-action { font: inherit; cursor: pointer; }
+
+@media (min-width: 701px) {
+  .staff-directory-table,
+  .expense-ledger-table,
+  .invoice-register-table,
+  #inventory-list .inventory-table {
+    table-layout: fixed;
+  }
+
+  .staff-directory-table th,
+  .staff-directory-table td,
+  .expense-ledger-table th,
+  .expense-ledger-table td,
+  .invoice-register-table th,
+  .invoice-register-table td,
+  #inventory-list .inventory-table th,
+  #inventory-list .inventory-table td {
+    overflow: hidden;
+    padding-right: 6px;
+    padding-left: 6px;
+    text-overflow: ellipsis;
+  }
+
+  .staff-directory-table th,
+  .expense-ledger-table th,
+  .invoice-register-table th,
+  #inventory-list .inventory-table th {
+    padding-top: 9px;
+    padding-bottom: 9px;
+    font-size: 7px;
+    letter-spacing: .25px;
+  }
+
+  .staff-directory-table td,
+  .expense-ledger-table td,
+  .invoice-register-table td,
+  #inventory-list .inventory-table td {
+    height: 43px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    font-size: 8.5px;
+  }
+
+  .staff-directory-table th:nth-child(1), .staff-directory-table td:nth-child(1) { width: 13%; }
+  .staff-directory-table th:nth-child(2), .staff-directory-table td:nth-child(2) { width: 14%; }
+  .staff-directory-table th:nth-child(3), .staff-directory-table td:nth-child(3) { width: 9%; }
+  .staff-directory-table th:nth-child(4), .staff-directory-table td:nth-child(4) { width: 9%; }
+  .staff-directory-table th:nth-child(5), .staff-directory-table td:nth-child(5) { width: 9%; }
+  .staff-directory-table th:nth-child(6), .staff-directory-table td:nth-child(6) { width: 9%; }
+  .staff-directory-table th:nth-child(7), .staff-directory-table td:nth-child(7) { width: 8%; }
+  .staff-directory-table th:nth-child(8), .staff-directory-table td:nth-child(8) { width: 9%; }
+  .staff-directory-table th:nth-child(9), .staff-directory-table td:nth-child(9) { width: 7%; }
+  .staff-directory-table th:nth-child(10), .staff-directory-table td:nth-child(10) { width: 13%; }
+
+  .expense-ledger-table th:nth-child(1), .expense-ledger-table td:nth-child(1) { width: 12%; }
+  .expense-ledger-table th:nth-child(2), .expense-ledger-table td:nth-child(2) { width: 18%; }
+  .expense-ledger-table th:nth-child(3), .expense-ledger-table td:nth-child(3) { width: 13%; }
+  .expense-ledger-table th:nth-child(4), .expense-ledger-table td:nth-child(4) { width: 11%; }
+  .expense-ledger-table th:nth-child(5), .expense-ledger-table td:nth-child(5) { width: 13%; }
+  .expense-ledger-table th:nth-child(6), .expense-ledger-table td:nth-child(6) { width: 13%; }
+  .expense-ledger-table th:nth-child(7), .expense-ledger-table td:nth-child(7) { width: 9%; }
+  .expense-ledger-table th:nth-child(8), .expense-ledger-table td:nth-child(8) { width: 11%; }
+
+  .invoice-register-table th:nth-child(1), .invoice-register-table td:nth-child(1) { width: 12%; }
+  .invoice-register-table th:nth-child(2), .invoice-register-table td:nth-child(2) { width: 14%; }
+  .invoice-register-table th:nth-child(3), .invoice-register-table td:nth-child(3) { width: 10%; }
+  .invoice-register-table th:nth-child(4), .invoice-register-table td:nth-child(4) { width: 8%; }
+  .invoice-register-table th:nth-child(5), .invoice-register-table td:nth-child(5) { width: 8%; }
+  .invoice-register-table th:nth-child(6), .invoice-register-table td:nth-child(6) { width: 9%; }
+  .invoice-register-table th:nth-child(7), .invoice-register-table td:nth-child(7) { width: 9%; }
+  .invoice-register-table th:nth-child(8), .invoice-register-table td:nth-child(8) { width: 10%; }
+  .invoice-register-table th:nth-child(9), .invoice-register-table td:nth-child(9) { width: 8%; }
+  .invoice-register-table th:nth-child(10), .invoice-register-table td:nth-child(10) { width: 12%; }
+
+  #inventory-list .inventory-table th:nth-child(1), #inventory-list .inventory-table td:nth-child(1) { width: 22%; }
+  #inventory-list .inventory-table th:nth-child(2), #inventory-list .inventory-table td:nth-child(2) { width: 15%; }
+  #inventory-list .inventory-table th:nth-child(3), #inventory-list .inventory-table td:nth-child(3) { width: 10%; }
+  #inventory-list .inventory-table th:nth-child(4), #inventory-list .inventory-table td:nth-child(4) { width: 14%; }
+  #inventory-list .inventory-table th:nth-child(5), #inventory-list .inventory-table td:nth-child(5) { width: 10%; }
+  #inventory-list .inventory-table th:nth-child(6), #inventory-list .inventory-table td:nth-child(6) { width: 14%; }
+  #inventory-list .inventory-table th:nth-child(7), #inventory-list .inventory-table td:nth-child(7) { width: 15%; }
+
+  .staff-directory-table .table-actions,
+  .expense-ledger-table .table-actions,
+  .invoice-register-table .table-actions,
+  #inventory-list .inventory-table .table-actions {
+    justify-content: center;
+    gap: 2px;
+  }
+
+  .staff-directory-table .table-actions .icon-button,
+  .expense-ledger-table .table-actions .icon-button,
+  .invoice-register-table .table-actions .icon-button,
+  #inventory-list .inventory-table .table-actions .icon-button {
+    width: 24px;
+    height: 24px;
+  }
+
+  .staff-directory-table .status,
+  .expense-ledger-table .status,
+  .invoice-register-table .status,
+  #inventory-list .inventory-table .status {
+    max-width: 100%;
+    min-height: 19px;
+    overflow: hidden;
+    padding-right: 5px;
+    padding-left: 5px;
+    font-size: 8px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 700px) {
+  #team-directory .table-scroll,
+  #expense-ledger .table-scroll,
+  #invoice-register .table-scroll {
+    overflow: visible;
+  }
+
+  .staff-directory-table,
+  .expense-ledger-table,
+  .invoice-register-table {
+    display: block;
+    width: 100%;
+  }
+
+  .staff-directory-table thead,
+  .expense-ledger-table thead,
+  .invoice-register-table thead {
+    display: none;
+  }
+
+  .staff-directory-table tbody,
+  .expense-ledger-table tbody,
+  .invoice-register-table tbody {
+    display: grid;
+    gap: 10px;
+    padding: 10px;
+  }
+
+  .staff-directory-table tbody tr,
+  .expense-ledger-table tbody tr,
+  .invoice-register-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: linear-gradient(145deg, #12171b, #0c1013);
+  }
+
+  .invoice-register-table tbody .invoice-empty-row {
+    display: block;
+  }
+
+  .staff-directory-table td,
+  .expense-ledger-table td,
+  .invoice-register-table td {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+    padding: 10px 11px;
+    border-top: 1px solid rgba(255,255,255,.045);
+    font-size: 11px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .invoice-register-table .invoice-empty-row td {
+    display: block;
+    padding: 18px 12px;
+    border: 0;
+    text-align: center;
+  }
+
+  .invoice-register-table .invoice-empty-row td::before {
+    content: none;
+  }
+
+  .staff-directory-table td::before,
+  .expense-ledger-table td::before,
+  .invoice-register-table td::before {
+    color: var(--quiet);
+    content: attr(data-label);
+    font-size: 8px;
+    font-weight: 600;
+    letter-spacing: .55px;
+    text-transform: uppercase;
+  }
+
+  .staff-directory-table td:nth-child(1),
+  .staff-directory-table td:nth-child(2),
+  .staff-directory-table td:nth-child(10),
+  .expense-ledger-table td:nth-child(1),
+  .expense-ledger-table td:nth-child(2),
+  .expense-ledger-table td:nth-child(8),
+  .invoice-register-table td:nth-child(1),
+  .invoice-register-table td:nth-child(2),
+  .invoice-register-table td:nth-child(10) {
+    grid-column: 1 / -1;
+  }
+
+  .staff-directory-table td:nth-child(1),
+  .expense-ledger-table td:nth-child(1),
+  .invoice-register-table td:nth-child(1) {
+    border-top: 0;
+    color: var(--gold-light);
+  }
+
+  .staff-directory-table td:nth-child(2),
+  .expense-ledger-table td:nth-child(2),
+  .invoice-register-table td:nth-child(2) {
+    color: var(--text);
+    font-size: 13px;
+  }
+
+  .staff-directory-table td:nth-child(10),
+  .expense-ledger-table td:nth-child(8),
+  .invoice-register-table td:nth-child(10) {
+    align-items: stretch;
+    border-top: 1px solid rgba(255,255,255,.055);
+  }
+
+  .staff-directory-table td:nth-child(10)::before,
+  .expense-ledger-table td:nth-child(8)::before,
+  .invoice-register-table td:nth-child(10)::before {
+    content: none;
+  }
+
+  .staff-directory-table .table-actions,
+  .expense-ledger-table .table-actions,
+  .invoice-register-table .table-actions,
+  #inventory-list .inventory-table .table-actions {
+    width: 100%;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .staff-directory-table .table-actions .icon-button,
+  .expense-ledger-table .table-actions .icon-button,
+  .invoice-register-table .table-actions .icon-button,
+  #inventory-list .inventory-table .table-actions .icon-button {
+    width: 40px;
+    height: 40px;
+  }
+
+  .staff-directory-table .table-actions svg,
+  .expense-ledger-table .table-actions svg,
+  .invoice-register-table .table-actions svg,
+  #inventory-list .inventory-table .table-actions svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .staff-directory-table .table-footer,
+  .expense-ledger-table .table-footer,
+  .invoice-register-table .table-footer,
+  #team-directory .table-footer,
+  #expense-ledger .table-footer,
+  #inventory-list .table-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

@@ -4,6 +4,7 @@
 {% load static %}
 {% block page_scripts %}
 {{ block.super }}
+<link rel="stylesheet" href="{% static 'css/bookings.css' %}?v=4">
 <script defer src="{% static 'javascript/dashboard.js' %}?v=1"></script>
 {% endblock %}
 
@@ -207,16 +208,16 @@
         
     </section>
 
-    <div class="section-head" style="margin-top: 3%;">
+    <div class="section-head dashboard-today-bookings-head" style="margin-top: 3%;">
                 <div>
                     <h2>Today's New Bookings</h2>
                     <p>Bookings created today</p>
                 </div>
-                <a class="section-link" href="{% url 'bookings' %}#today_booking-list">Today`s All Bookings</a>
+                <a class="section-link" href="{% url 'bookings' %}#today_booking-list">Today's All Bookings</a>
             </div>
-    <div class="panel">
+    <div class="panel" id="today_booking-list">
         <div class="table-scroll">
-            <table class="data-table">
+            <table class="data-table today-bookings-table">
                 <thead>
                     <tr>
                         <th>BOOKING ID</th>
@@ -237,26 +238,26 @@
 					{% for booking in today_event_record %}
                     <tr>
 						
-                        <td class="cell-primary">{{ booking.booking_id }}</td>
-                        <td class="cell-primary">{{ booking.customer_name }}</td>
-                        <td>{{ booking.event_name }}</td>
-                        <td>{{ booking.event_date }}</td>
-                        <td>{{ booking.event_time }}</td>
-                        <td>{{ booking.event_guest }}</td>
-                        <td>
+                        <td class="cell-primary" data-label="Booking ID">{{ booking.booking_id }}</td>
+                        <td class="cell-primary" data-label="Customer">{{ booking.customer_name }}</td>
+                        <td data-label="Event">{{ booking.event_name }}</td>
+                        <td data-label="Event date">{{ booking.event_date }}</td>
+                        <td data-label="Event time">{{ booking.event_time }}</td>
+                        <td data-label="Guests">{{ booking.event_guest }}</td>
+                        <td data-label="Package">
                          {% for hall in booking.event_hall.all %}
                          {{ hall.portion_name }}{% if not forloop.last %}, {% endif %}
                          {% empty %}
                          No hall selected
                          {% endfor %}
                         </td>
-                        <td class="cell-primary">RS {{ booking.hall_price }}</td>
-                        <td>{{ booking.created_at }}</td>
-                        <td><span class="status {{ booking.payment_status|lower }}">{{ booking.payment_status }}</span></td>
-                        <td><span class="status {{ booking.status|lower }}">{{ booking.status }}</span></td>
-                        <td>
+                        <td class="cell-primary" data-label="Amount">RS {{ booking.hall_price }}</td>
+                        <td data-label="Created at">{{ booking.created_at }}</td>
+                        <td data-label="Payment"><span class="status {{ booking.payment_status|lower }}">{{ booking.payment_status }}</span></td>
+                        <td data-label="Status"><span class="status {{ booking.status|lower }}">{{ booking.status }}</span></td>
+                        <td data-label="Actions">
                             <div class="table-actions">
-                                <a class="icon-button" href="#booking-list" aria-label="View BK-2026-084">
+                                <a class="icon-button" href="{% url 'bookings' %}#today_booking-list" aria-label="View {{ booking.booking_id }}">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                         <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/>
                                         <circle cx="12" cy="12" r="2.5"/>
@@ -267,7 +268,7 @@
 						
                     </tr>
                     {% empty %}
-                    <tr>
+                    <tr class="today-bookings-empty">
                         <td colspan="12" class="text-center" style="color: var(--gold-light);">No bookings created today.</td>
                     </tr>
 					{% endfor %}

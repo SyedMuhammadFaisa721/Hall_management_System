@@ -1,0 +1,247 @@
+{% load static %}
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="theme-color" content="#07090b">
+	<meta name="description" content="Share feedback or report a concern to the HallMaster team.">
+	<title>Share a Concern | HallMaster</title>
+	<link rel="icon" type="image/svg+xml" href="{% static 'images/favicon.svg' %}?v=2">
+	<link rel="stylesheet" href="{% static 'css/user_complain_interface.css' %}?v=8">
+	<script defer src="{% static 'javascript/user_complain_interface.js' %}?v=7"></script>
+</head>
+<body>
+	<header class="site-header">
+		<a class="brand" href="#" aria-label="HallMaster home">
+			<span class="brand-mark" aria-hidden="true">HM</span>
+			<span class="brand-copy"><strong>HallMaster</strong><span>Venue Management</span></span>
+		</a>
+		<div class="header-actions">
+			<div class="theme-switch" role="group" aria-label="Color theme">
+				<button class="theme-choice" type="button" data-theme-choice="light" aria-pressed="false" aria-label="Switch to day theme">
+					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+					<span>Day</span>
+				</button>
+				<button class="theme-choice" type="button" data-theme-choice="dark" aria-pressed="false" aria-label="Switch to night theme">
+					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z"/></svg>
+					<span>Night</span>
+				</button>
+			</div>
+			<a class="header-help" href="#help">
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.3 1.7c-1 .9-1.9 1.2-1.9 2.8m0 3h.01"/></svg>
+				Need help?
+			</a>
+		</div>
+	</header>
+
+	<main class="page-wrap">
+		<section class="page-intro" aria-labelledby="page-title">
+			<span class="eyebrow">WE’RE HERE TO LISTEN</span>
+			<h1 id="page-title">Share a concern.<br>We’ll make it right.</h1>
+			<p>Your experience matters to us. Tell us what happened and our team will personally review your message.</p>
+			<span class="time-note">
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+				Takes about 2 minutes
+			</span>
+		</section>
+
+		<div class="content-grid">
+			<section class="form-card" aria-labelledby="form-title">
+				<div class="form-heading">
+					<div><h2 id="form-title">Tell us about it</h2><p>Fields marked <span class="required">*</span> are required.</p></div>
+					<span class="secure-note">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/></svg>
+						Private &amp; secure
+					</span>
+				</div>
+
+				{% for message in messages %}
+					<div class="form-feedback form-feedback-dismissible form-feedback-{{ message.tags|default:'success' }}" role="status">
+						<span class="form-feedback-message">{{ message }}</span>
+						<button class="form-feedback-close" type="button" aria-label="Close message">
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+						</button>
+					</div>
+				{% endfor %}
+				{% if form.errors %}
+					<div class="form-feedback form-feedback-error" role="alert">
+						<strong>Please review the highlighted information:</strong>
+						<ul>
+							{% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+							{% for field in form %}
+								{% for error in field.errors %}<li>{{ field.label }}: {{ error }}</li>{% endfor %}
+							{% endfor %}
+						</ul>
+					</div>
+				{% endif %}
+
+				<form class="complaint-form" method="post" action="{% url 'user_complain_interface' %}" enctype="multipart/form-data" data-initial-mode="{{ initial_mode|default:'voice' }}">
+					{% csrf_token %}
+					<input type="hidden" id="message-mode" name="message_mode" value="{{ initial_mode|default:'voice' }}">
+					<section class="form-section" aria-labelledby="about-you-title">
+						<h3 class="section-title" id="about-you-title"><span class="section-number">1</span> A little about you</h3>
+						<div class="field-grid">
+							<fieldset class="field field-wide choice-fieldset">
+								<legend class="field-label">I’m contacting you as <span class="required">*</span></legend>
+								<div class="choice-row">
+									<label class="choice-card">
+										<input type="radio" name="complainant_type" value="event_guest" {% if form.complainant_type.value == 'event_guest' or not form.complainant_type.value %}checked{% endif %} required>
+										<span class="choice-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 12 0v1m2-11a3 3 0 0 1 0 6m1 1a5 5 0 0 1 3 4v1"/></svg></span>
+										<span class="choice-copy"><strong>Event guest</strong><small>I booked or attended an event</small></span>
+									</label>
+									<label class="choice-card">
+										<input type="radio" name="complainant_type" value="staff" {% if form.complainant_type.value == 'staff' %}checked{% endif %}>
+										<span class="choice-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m-13 5h18m-11 0v2h4v-2"/></svg></span>
+										<span class="choice-copy"><strong>Hall staff</strong><small>I work with the venue team</small></span>
+									</label>
+								</div>
+							</fieldset>
+							<div class="field">
+								<label for="full-name">Your name <span class="required">*</span></label>
+								<input class="control" id="full-name" name="customer_name" type="text" autocomplete="name" maxlength="100" placeholder="Enter your full name" value="{{ form.customer_name.value|default_if_none:'' }}" required>
+							</div>
+							<div class="field">
+								<label for="email">Email address <span class="required">*</span></label>
+								<input class="control" id="email" name="customer_email" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com" value="{{ form.customer_email.value|default_if_none:'' }}" required>
+							</div>
+							<div class="field">
+								<label for="phone">Phone number <span class="optional">Optional</span></label>
+								<input class="control" id="phone" name="user_contact" type="tel" autocomplete="tel" maxlength="20" placeholder="+92 300 1234567" value="{{ form.user_contact.value|default_if_none:'' }}">
+							</div>
+							<div class="field">
+								<label for="booking-reference">Booking reference <span class="optional">If you have one</span></label>
+								<input class="control" id="booking-reference" name="booking_reference" type="text" maxlength="40" placeholder="For example, BK-2026-084" value="{{ form.booking_reference.value|default_if_none:'' }}">
+							</div>
+						</div>
+					</section>
+
+					<section class="form-section" aria-labelledby="concern-title">
+						<h3 class="section-title" id="concern-title"><span class="section-number">2</span> What happened?</h3>
+						<div class="field-grid">
+							<div class="field">
+								<label for="category">What is this about? <span class="required">*</span></label>
+								<select class="control" id="category" name="happened_closest_match" required>
+									<option value="" {% if not form.happened_closest_match.value %}selected{% endif %} disabled>Choose the closest match</option>
+									<option value="Event Service" {% if form.happened_closest_match.value == 'Event Service' %}selected{% endif %}>Event service</option>
+									<option value="Food &amp; Catering" {% if form.happened_closest_match.value == 'Food & Catering' %}selected{% endif %}>Food &amp; catering</option>
+									<option value="Venue &amp; Facilities" {% if form.happened_closest_match.value == 'Venue & Facilities' %}selected{% endif %}>Venue &amp; facilities</option>
+									<option value="Staff Experience" {% if form.happened_closest_match.value == 'Staff Experience' %}selected{% endif %}>Staff experience</option>
+									<option value="Booking &amp; Billing" {% if form.happened_closest_match.value == 'Booking & Billing' %}selected{% endif %}>Booking &amp; billing</option>
+									<option value="Something else" {% if form.happened_closest_match.value == 'Something else' %}selected{% endif %}>Something else</option>
+								</select>
+							</div>
+							<div class="field">
+								<label for="event-date">When did it happen? <span class="optional">Optional</span></label>
+								<input class="control" id="event-date" name="happened_date" type="date" value="{{ form.happened_date.value|default_if_none:'' }}">
+							</div>
+							<div class="field field-wide">
+								<label for="subject">Give your concern a short title <span class="required">*</span></label>
+								<input class="control" id="subject" name="subject" type="text" maxlength="120" placeholder="For example, “The hall was not ready on time”" value="{{ form.subject.value|default_if_none:'' }}" required>
+							</div>
+							<div class="field field-wide message-composer">
+								<div class="message-mode-tabs" role="tablist" aria-label="Choose how to describe your concern">
+									<button class="message-mode-tab" id="voice-mode-tab" type="button" role="tab" aria-selected="true" aria-controls="voice-mode-panel">
+										<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3m-4 0h8"/></svg>
+										Voice Recording
+									</button>
+									<button class="message-mode-tab" id="text-mode-tab" type="button" role="tab" aria-selected="false" aria-controls="text-mode-panel">
+										<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h2m2 0h2m2 0h2m-10 4h2m2 0h2m2 0h2m-10 4h2m2 0h2"/></svg>
+										Type Message
+									</button>
+								</div>
+								<div class="message-mode-panel" id="voice-mode-panel" role="tabpanel" aria-labelledby="voice-mode-tab">
+									<div class="voice-recorder" id="voice-recorder">
+										<button class="voice-record-control" id="voice-record-start" type="button" aria-label="Start voice recording" aria-pressed="false">
+											<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3m-4 0h8"/></svg>
+										</button>
+										<p class="voice-status" id="voice-record-status" role="status" aria-live="polite">Click to Record</p>
+										<p class="voice-instruction">or press and hold the space bar</p>
+										<div class="voice-timer" aria-label="Recording time">
+											<span class="voice-recording-dot" aria-hidden="true"></span>
+											<span>Recording time:</span>
+											<span id="voice-record-duration" aria-hidden="true">00:00</span>
+											<span aria-hidden="true">/ 03:00</span>
+										</div>
+										<div class="voice-actions">
+											<button class="voice-button voice-button-stop" id="voice-record-stop" type="button" hidden>Stop recording</button>
+											<button class="voice-button voice-button-remove" id="voice-record-remove" type="button" hidden>Discard recording</button>
+										</div>
+										<audio class="voice-preview" id="voice-record-preview" controls hidden></audio>
+										<p class="voice-note">Allow microphone access when asked. You can preview your recording before sending it with your complaint.</p>
+										<input id="voice-recording-file" name="voice_complain" type="file" accept="audio/*" hidden disabled>
+									</div>
+								</div>
+								<div class="message-mode-panel" id="text-mode-panel" role="tabpanel" aria-labelledby="text-mode-tab" hidden>
+									<div class="field">
+										<label for="details">Please tell us a little more</label>
+										<textarea class="control" id="details" name="message" maxlength="3000" placeholder="What happened? When and where did it happen? What would you like us to know?" disabled>{{ form.message.value|default_if_none:'' }}</textarea>
+										<p class="field-hint">Write at least 10 characters. Please don’t include passwords or bank details.</p>
+										<p class="character-count" id="details-count" aria-live="polite">0 / 3000 characters</p>
+									</div>
+								</div>
+							</div>
+							<div class="field field-wide">
+								<span class="field-label">Attach a photo or document <span class="optional">Optional</span></span>
+								<label class="upload-control" for="attachment">
+									<span class="upload-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m-4 4 4-4 4 4"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg></span>
+									<span class="upload-copy"><strong id="attachment-name" role="status" aria-live="polite">Choose a file to attach</strong><small>JPG, PNG or PDF · Please avoid sharing documents with sensitive personal or payment information.</small></span>
+									<input id="attachment" name="evidence" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf">
+								</label>
+							</div>
+						</div>
+					</section>
+
+					<div class="form-footer">
+						<p class="privacy-copy">
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></svg>
+							Your message will only be shared with the team members responsible for helping you.
+						</p>
+						<button class="submit-button" type="submit">
+							Send my complaint
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+						</button>
+					</div>
+				</form>
+				<dialog class="voice-discard-dialog" id="voice-discard-dialog" aria-labelledby="voice-discard-title" aria-describedby="voice-discard-description">
+					<h2 id="voice-discard-title">Do you want to discard this recording?</h2>
+					<p id="voice-discard-description">This recording will be removed and cannot be recovered.</p>
+					<div class="voice-discard-actions">
+						<button class="voice-button voice-discard-cancel" id="voice-discard-cancel" type="button">Keep recording</button>
+						<button class="voice-button voice-button-remove" id="voice-discard-confirm" type="button">Discard recording</button>
+					</div>
+				</dialog>
+			</section>
+
+			<aside class="side-column" aria-label="What to expect">
+				<section class="welcome-card">
+					<span class="welcome-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/></svg></span>
+					<h2>Your voice helps us do better.</h2>
+					<p>We’re sorry something didn’t go as expected. Thank you for giving us the chance to listen and make things right.</p>
+					<ul class="welcome-points">
+						<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg><span>You don’t need to know the exact category—choose the closest one.</span></li>
+						<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg><span>Booking reference and attachments are optional.</span></li>
+						<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg><span>Please share only what you’re comfortable sharing.</span></li>
+					</ul>
+				</section>
+
+				<section class="process-card" aria-labelledby="process-title">
+					<h3 id="process-title">What happens next?</h3>
+					<ol class="process-list">
+						<li><span class="process-number">1</span><span><strong>We read your message</strong><small>A manager or owner reviews each concern.</small></span></li>
+						<li><span class="process-number">2</span><span><strong>We look into it</strong><small>We may contact you if we need more details.</small></span></li>
+						<li><span class="process-number">3</span><span><strong>We follow up</strong><small>We’ll use your contact details to respond.</small></span></li>
+					</ol>
+				</section>
+
+				<section class="help-card" id="help">
+					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.4 19.4 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8 8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.7 2Z"/></svg>
+					<div><h3>Need help with the form?</h3><p>If you’d rather speak to someone, ask the hall reception team and they’ll guide you.</p></div>
+				</section>
+			</aside>
+		</div>
+
+	</main>
+	<footer class="app-footer"><span>HallMaster &copy; 2026 · Secure Venue Management System. Design and Develope by <a href="https://syedfaisal721.pythonanywhere.com/" target="_blank"><strong style="color: gold;">Syed Muhammad Faisal</strong></a></span></footer>
+</body>
+</html>

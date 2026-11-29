@@ -1,0 +1,22 @@
+.booking-change-hall-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 7px 0 12px;
+}
+
+.booking-change-hall-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border: 1px solid rgba(201, 169, 110, .32);
+  border-radius: 999px;
+  background: rgba(201, 169, 110, .08);
+  color: var(--gold-light);
+  font-size: 11px;
+}
+
+.booking-change-hall-empty {
+  color: var(--quiet);
+  font-size: 11px;
+}

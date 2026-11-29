@@ -52,7 +52,7 @@
 			</div>
 			<div class="users-table-wrap">
 				<table class="users-table">
-					<thead><tr><th scope="col">USER</th><th scope="col">ACCESS</th><th scope="col">LAST SIGN IN</th><th scope="col">DATE ADDED</th><th scope="col">STATUS</th></tr></thead>
+					<thead><tr><th scope="col">USER</th><th scope="col">ACCESS</th><th scope="col">LAST SIGN IN</th><th scope="col">DATE ADDED</th><th scope="col">STATUS</th>{% if can_delete_users %}<th scope="col">ACTIONS</th>{% endif %}</tr></thead>
 					<tbody id="users-list">
 						{% for entry in users %}
 						<tr class="user-row" data-role="{{ entry.role_key }}" data-status="{% if entry.account.is_active %}active{% else %}inactive{% endif %}">
@@ -61,11 +61,14 @@
 							<td data-label="LAST SIGN IN" class="user-date">{% if entry.account.last_login %}{{ entry.account.last_login|date:"d M Y, H:i" }}{% else %}<span class="never-signed-in">Never signed in</span>{% endif %}</td>
 							<td data-label="DATE ADDED" class="user-date">{{ entry.account.date_joined|date:"d M Y" }}</td>
 							<td data-label="STATUS"><span class="user-status {% if entry.account.is_active %}status-active{% else %}status-inactive{% endif %}"><i></i>{% if entry.account.is_active %}Active{% else %}Inactive{% endif %}</span></td>
+							{% if can_delete_users %}<td data-label="ACTIONS">{% if entry.account.pk != request.user.pk %}<button class="icon-button operation-action operation-action-delete" type="button" aria-label="Delete user {{ entry.account.username }}" title="Delete user" data-delete-confirm data-delete-label="{{ entry.name }}" data-delete-warning="This will permanently remove this account." data-delete-url="{% url 'delete_user' entry.account.pk %}">
+								<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m-9 2 1 12h10l1-12M10 11v5m4-5v5"/></svg>
+							</button>{% else %}<span aria-label="You cannot delete your own account">—</span>{% endif %}</td>{% endif %}
 						</tr>
 						{% empty %}
-						<tr><td class="users-empty" colspan="5"><span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 21c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5M17 11a3 3 0 1 0-2-5.2M17 15c2.6.5 4.5 2.9 4.5 6"/></svg></span><strong>No user accounts yet</strong><span>Add an account to start building your directory.</span></td></tr>
+						<tr><td class="users-empty" colspan="{% if can_delete_users %}6{% else %}5{% endif %}"><span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 21c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5M17 11a3 3 0 1 0-2-5.2M17 15c2.6.5 4.5 2.9 4.5 6"/></svg></span><strong>No user accounts yet</strong><span>Add an account to start building your directory.</span></td></tr>
 						{% endfor %}
-						<tr class="users-no-results" id="users-no-results" hidden><td class="users-empty" colspan="5"><strong>No matching users</strong><span>Try a different search or filter.</span></td></tr>
+						<tr class="users-no-results" id="users-no-results" hidden><td class="users-empty" colspan="{% if can_delete_users %}6{% else %}5{% endif %}"><strong>No matching users</strong><span>Try a different search or filter.</span></td></tr>
 					</tbody>
 				</table>
 			</div>

@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Complaint Centre | HallMaster{% endblock %}
+{% block page_content %}
+<main class="complaint-centre">
+	<header class="page-heading complaint-heading">
+		<div>
+			<span class="eyebrow">GUEST SUPPORT</span>
+			<h1>Complaint centre</h1>
+			<p>Complaints submitted by staff and event guests, ready for the owner and manager to review.</p>
+		</div>
+	</header>
+
+	<section class="complaint-stats" aria-label="Complaint summary">
+		<article class="complaint-stat">
+			<span class="complaint-stat-icon complaint-stat-icon-open" aria-hidden="true">
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+			</span>
+			<div><span>Open complaints</span><strong>{{ open_complaint_count }}</strong><small>Need a follow-up</small></div>
+		</article>
+		<article class="complaint-stat">
+			<span class="complaint-stat-icon complaint-stat-icon-progress" aria-hidden="true">
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 14.5-4.7L20 9"/><path d="M20 4v5h-5M20 12a8 8 0 0 1-14.5 4.7L4 15"/><path d="M4 20v-5h5"/></svg>
+			</span>
+			<div><span>In progress</span><strong>{{ in_progress_complaint_count }}</strong><small>Being handled by the team</small></div>
+		</article>
+		<article class="complaint-stat">
+			<span class="complaint-stat-icon complaint-stat-icon-resolved" aria-hidden="true">
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>
+			</span>
+			<div><span>Resolved complaints</span><strong>{{ resolved_complaint_count }}</strong><small>Concerns marked resolved</small></div>
+		</article>
+		<article class="complaint-stat">
+			<span class="complaint-stat-icon complaint-stat-icon-response" aria-hidden="true">
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z"/></svg>
+			</span>
+			<div><span>Total complaints</span><strong>{{ complaint_count }}</strong><small>All submitted concerns</small></div>
+		</article>
+	</section>
+
+	<div class="complaint-layout">
+		<section class="complaint-inbox" aria-labelledby="complaint-inbox-title">
+			<div class="complaint-inbox-heading">
+				<div>
+					<span class="complaint-kicker">OWNER &amp; MANAGER INBOX</span>
+					<h2 id="complaint-inbox-title">Recent complaints</h2>
+					<p>Review staff and event guest concerns from first report to resolution.</p>
+				</div>
+				<span class="complaint-total">{{ complaint_count }} records</span>
+			</div>
+
+			<form class="complaint-toolbar" method="get" action="{% url 'complain_box' %}">
+				<label class="complaint-search">
+					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+					<input type="search" name="q" value="{{ search }}" placeholder="Search complaints" aria-label="Search complaints">
+				</label>
+				<label class="complaint-filter">
+					<span class="sr-only">Filter by status</span>
+					<select name="status" aria-label="Filter by status">
+						<option value="">All statuses</option>
+						{% for status in status_options %}
+							{% if status %}
+								<option value="{{ status }}" {% if status == status_filter %}selected{% endif %}>{{ status }}</option>
+							{% endif %}
+						{% endfor %}
+					</select>
+				</label>
+				<button class="complaint-filter-submit" type="submit">Apply</button>
+				{% if search or status_filter %}
+					<a class="complaint-clear-filters" href="{% url 'complain_box' %}">Clear</a>
+				{% endif %}
+			</form>
+
+			<div class="complaint-list">
+				{% for complaint in page_obj %}
+					<details class="complaint-card complaint-card-submitted" {% if forloop.first and page_obj.number == 1 %}open{% endif %}>
+						<summary>
+							<span class="complaint-avatar complaint-avatar-blue">{{ complaint.customer_name|first|upper }}</span>
+							<span class="complaint-summary-main">
+								<span class="complaint-summary-top"><strong>{{ complaint.subject }}</strong></span>
+								<span class="complaint-summary-meta">
+									<span>{{ complaint.customer_name }}</span>
+									<span class="complaint-source {% if complaint.complainant_type == 'staff' %}complaint-source-staff{% else %}complaint-source-guest{% endif %}">{{ complaint.get_complainant_type_display|default:"Not specified" }}</span>
+									{% if complaint.booking_reference %}<span class="complaint-booking-ref">{{ complaint.booking_reference }}</span>{% endif %}
+									<span>{{ complaint.created_at|date:"d M Y, g:i A" }}</span>
+								</span>
+							</span>
+							<span class="complaint-status {% if complaint.status|lower == 'open' %}status-open{% elif complaint.status|lower == 'in progress' %}status-progress{% elif complaint.status|lower == 'resolved' %}status-resolved{% else %}status-other{% endif %}">{{ complaint.status|default:"Open" }}</span>
+							<span class="complaint-expand" aria-hidden="true"></span>
+						</summary>
+						<div class="complaint-content">
+							<p>{{ complaint.message|default:"No written message was provided. Review the voice recording below." }}</p>
+							<div class="complaint-content-footer">
+								<span class="complaint-category">{{ complaint.get_happened_closest_match_display }}</span>
+								<span>Reference <strong>{{ complaint.complain_id }}</strong></span>
+								{% if complaint.happened_date %}<span>Incident date <strong>{{ complaint.happened_date|date:"d M Y" }}</strong></span>{% endif %}
+							</div>
+							<div class="complaint-contact-details">
+								{% if complaint.customer_email and complaint.customer_email != "Email Not Provided" %}
+									<a href="mailto:{{ complaint.customer_email }}">{{ complaint.customer_email }}</a>
+								{% endif %}
+								{% if complaint.user_contact %}<a href="tel:{{ complaint.user_contact }}">{{ complaint.user_contact }}</a>{% endif %}
+							</div>
+							{% if complaint.voice_complain %}
+								<audio class="complaint-voice-player" controls preload="none" aria-label="Voice complaint from {{ complaint.customer_name }}">
+									<source src="{% url 'complaint_upload' complaint.complain_id 'voice' %}">
+								</audio>
+							{% endif %}
+							{% if complaint.evidence %}
+								{% if complaint.evidence_is_image %}
+									<a class="complaint-evidence-preview-link" href="{% url 'complaint_upload' complaint.complain_id 'evidence' %}" target="_blank" rel="noopener">
+										<img class="complaint-evidence-preview" src="{% url 'complaint_upload' complaint.complain_id 'evidence' %}" alt="Evidence attached by {{ complaint.customer_name }}" loading="lazy">
+									</a>
+									<a class="complaint-evidence-link" href="{% url 'complaint_upload' complaint.complain_id 'evidence' %}" target="_blank" rel="noopener">Open full-size evidence</a>
+								{% else %}
+									<a class="complaint-evidence-link" href="{% url 'complaint_upload' complaint.complain_id 'evidence' %}">Download attached evidence</a>
+								{% endif %}
+							{% endif %}
+						</div>
+					</details>
+				{% empty %}
+					<div class="complaint-empty-state" role="status">
+						<strong>{% if complaint_count %}No complaints match your filters.{% else %}No complaints have been submitted yet.{% endif %}</strong>
+						<p>{% if complaint_count %}Try another search term or choose a different status.{% else %}New complaints submitted through the user complaint form will appear here.{% endif %}</p>
+					</div>
+				{% endfor %}
+			</div>
+
+			<div class="complaint-list-footer">
+				<span>
+					{% if page_obj.paginator.count %}
+						Showing {{ page_obj.start_index }}–{{ page_obj.end_index }} of {{ page_obj.paginator.count }} complaints
+					{% else %}
+						No complaints to display
+					{% endif %}
+				</span>
+				{% if page_obj.has_other_pages %}
+					<nav class="complaint-pagination" aria-label="Complaint pages">
+						{% if page_obj.has_previous %}
+							<a href="?page={{ page_obj.previous_page_number }}{% if search %}&amp;q={{ search|urlencode }}{% endif %}{% if status_filter %}&amp;status={{ status_filter|urlencode }}{% endif %}">Previous</a>
+						{% endif %}
+						<span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+						{% if page_obj.has_next %}
+							<a href="?page={{ page_obj.next_page_number }}{% if search %}&amp;q={{ search|urlencode }}{% endif %}{% if status_filter %}&amp;status={{ status_filter|urlencode }}{% endif %}">Next</a>
+						{% endif %}
+					</nav>
+				{% endif %}
+			</div>
+		</section>
+	</div>
+</main>
+{% endblock %}
+{% block page_scripts %}
+<link rel="stylesheet" href="{% static 'css/complain-box.css' %}?v=3">
+{{ block.super }}
+{% endblock %}

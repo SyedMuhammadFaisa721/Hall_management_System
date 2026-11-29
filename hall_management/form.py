@@ -122,7 +122,12 @@ class new_booking(forms.ModelForm):
         booking_status = cleaned_data.get('status', '').strip().lower()
         today = timezone.localdate()
         if event_date and event_date < today:
-            self.add_error('event_date', 'Past dates cannot be booked.')
+            unchanged_existing_date = (
+                self.instance.pk
+                and event_date == self.instance.event_date
+            )
+            if not unchanged_existing_date:
+                self.add_error('event_date', 'Past dates cannot be booked.')
 
         if (
             event_date
@@ -222,15 +227,46 @@ class new_staff(forms.ModelForm):
         cleaned_data = super().clean()
         role = (cleaned_data.get('staff_role') or '').strip().casefold()
         email = cleaned_data.get('staff_email')
+        current_role = (self.instance.staff_role or '').strip().casefold()
+
+        if self.instance.pk and role == 'manager' and current_role != 'manager':
+            self.add_error(
+                'staff_role',
+                'Manager access must be granted through the email verification process.',
+            )
+        elif self.instance.pk and current_role == 'manager' and role != 'manager':
+            self.add_error(
+                'staff_role',
+                'Manager access changes must be handled through account management.',
+            )
+
+        if (
+            self.instance.pk
+            and current_role == 'manager'
+            and email
+            and email.casefold() != (self.instance.staff_email or '').casefold()
+        ):
+            self.add_error(
+                'staff_email',
+                'Manager email changes must go through the email verification process.',
+            )
 
         if role == 'manager':
             if not email:
                 self.add_error('staff_email', 'An email address is required for a manager.')
-            elif get_user_model()._default_manager.filter(email__iexact=email).exists():
-                self.add_error(
-                    'staff_email',
-                    'A HallMaster account already uses this email address.',
+            else:
+                manager_accounts = get_user_model()._default_manager.filter(
+                    email__iexact=email,
                 )
+                if self.instance.pk and self.instance.staff_email:
+                    manager_accounts = manager_accounts.exclude(
+                        email__iexact=self.instance.staff_email,
+                    )
+                if manager_accounts.exists():
+                    self.add_error(
+                        'staff_email',
+                        'A HallMaster account already uses this email address.',
+                    )
 
         return cleaned_data
 class new_expense(forms.ModelForm):

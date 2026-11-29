@@ -179,6 +179,55 @@
   .history-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .history-table { min-width: 650px; }
 }
+@media (max-width: 700px) {
+  .history-table-scroll { overflow-x: visible; }
+  .history-table { min-width: 0; }
+  .history-table thead { display: none; }
+  .history-table tbody { display: block; }
+  .history-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 16px;
+    padding: 12px 14px;
+    border-top: 1px solid rgba(255,255,255,.055);
+  }
+  .history-table tbody th {
+    display: flex;
+    grid-column: 1 / -1;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 0 8px;
+    border: 0;
+    border-bottom: 1px solid rgba(255,255,255,.055);
+    white-space: normal;
+  }
+  .history-table tbody td {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+  }
+  .history-table tbody td::before {
+    color: var(--quiet);
+    font-size: 8px;
+    font-weight: 600;
+    letter-spacing: .45px;
+    text-transform: uppercase;
+  }
+  .history-table tbody td:nth-child(2)::before { content: "Total bookings"; }
+  .history-table tbody td:nth-child(3)::before { content: "Confirmed"; }
+  .history-table tbody td:nth-child(4)::before { content: "Cancelled"; }
+  .history-table tbody td:nth-child(5) {
+    grid-column: 1 / -1;
+    gap: 7px;
+  }
+  .history-table tbody td:nth-child(5)::before { content: "Booking mix"; }
+  .history-mix-heading { min-width: 0; }
+  .history-mix { max-width: 100%; }
+}
 @media (max-width: 560px) {
   .history-heading { align-items: flex-start; flex-direction: column; }
   .history-range { align-self: stretch; }
@@ -189,4 +238,5 @@
   .history-stat-top > span:first-child { font-size: 9px; }
   .history-stat > small { font-size: 8px; }
   .history-panel-heading { align-items: flex-start; }
+  .history-table-footer { align-items: flex-start; flex-direction: column; }
 }

@@ -1,0 +1,191 @@
+{% extends 'base.html' %}
+{% block title %}Booking Details | HallMaster{% endblock %}
+{% block page_content %}
+<header class="page-heading booking-page-heading">
+  <div>
+    <span class="eyebrow">RESERVATIONS</span>
+    <h1>Booking details</h1>
+    <p>Review the customer, event and payment details for this reservation.</p>
+  </div>
+  <div class="heading-actions">
+    <a class="text-button" href="{% url 'bookings' %}">Back to bookings</a>
+    <a class="primary-button" href="{% url 'edit_booking' booking.booking_id %}">Edit booking</a>
+  </div>
+</header>
+
+<section class="booking-form-shell">
+  <div class="booking-form-card">
+    <div class="booking-form-header">
+      <div class="booking-form-heading-copy">
+        <span class="booking-form-kicker">RESERVATION DETAILS</span>
+        <h2>Reservation overview</h2>
+        <p>Booking information saved for this event.</p>
+      </div>
+    </div>
+
+    <div class="booking-form-layout">
+      <div class="booking-form-main">
+        <div class="booking-form-section">
+          <div class="booking-form-section-heading">
+            <span class="booking-section-index">01</span>
+            <div><h3>Customer information</h3><p>Who should we contact about this booking?</p></div>
+          </div>
+          <div class="booking-form-grid">
+            <div class="booking-form-field">
+              <label for="customer-name">Customer name</label>
+              <input id="customer-name" type="text" name="customer_name" maxlength="100" value="{{ form.customer_name.value|default_if_none:'' }}" readonly required>
+              {% if form.customer_name.errors %}<small role="alert">{{ form.customer_name.errors.0 }}</small>{% endif %}
+            </div>
+            <div class="booking-form-field">
+              <label for="customer-phone">Phone number</label>
+              <input id="customer-phone" type="tel" name="phone_number" maxlength="12" value="{{ form.phone_number.value|default_if_none:'' }}" readonly required>
+              {% if form.phone_number.errors %}<small role="alert">{{ form.phone_number.errors.0 }}</small>{% endif %}
+            </div>
+            <div class="booking-form-field">
+              <label for="customer-nic">NIC number</label>
+              <input id="customer-nic" type="text" name="nic_number" maxlength="15" value="{{ form.nic_number.value|default_if_none:'' }}" readonly >
+              {% if form.nic_number.errors %}<small role="alert">{{ form.nic_number.errors.0 }}</small>{% endif %}
+            </div>
+            <div class="booking-form-field">
+              <label for="customer-email">Email</label>
+              <input id="customer-email" type="email" name="customer_email" value="{{ form.customer_email.value|default_if_none:'' }}" readonly required>
+              {% if form.customer_email.errors %}<small role="alert">{{ form.customer_email.errors.0 }}</small>{% endif %}
+            </div>
+          </div>
+        </div>
+
+        <div class="booking-form-section">
+          <div class="booking-form-section-heading">
+            <span class="booking-section-index">02</span>
+            <div><h3>Event details</h3><p>Set the occasion, venue, schedule and booking status.</p></div>
+          </div>
+          <div class="booking-form-grid">
+            <div class="booking-form-field">
+              <label for="event-name">Event name</label>
+              <input id="event-name" type="text" name="event_name" maxlength="100" value="{{ form.event_name.value|default_if_none:'' }}" readonly required>
+              {% if form.event_name.errors %}<small role="alert">{{ form.event_name.errors.0 }}</small>{% endif %}
+            </div>
+            <div class="booking-form-field">
+              <label for="event-type">Event type</label>
+              <select id="event-type" name="event_type" disabled>
+                <option value="">Choose event type</option>
+                <option value="Wedding" {% if form.event_type.value == 'Wedding' %}selected{% endif %}>Wedding</option>
+                <option value="Engagement" {% if form.event_type.value == 'Engagement' %}selected{% endif %}>Engagement</option>
+                <option value="Mehndi" {% if form.event_type.value == 'Mehndi' %}selected{% endif %}>Mehndi</option>
+                <option value="Corporate" {% if form.event_type.value == 'Corporate' %}selected{% endif %}>Corporate</option>
+                <option value="Birthday" {% if form.event_type.value == 'Birthday' %}selected{% endif %}>Birthday</option>
+              </select>
+              {% if form.event_type.errors %}<small role="alert">{{ form.event_type.errors.0 }}</small>{% endif %}
+            </div>
+            <div class="booking-form-field">
+              <label for="event-date">Event date</label>
+              <input id="event-date" type="date" name="event_date" value="{{ form.event_date.value|date:'Y-m-d' }}" readonly>
+              {% if form.event_date.errors %}<small role="alert">{{ form.event_date.errors.0 }}</small>{% endif %}
+            </div>
+            <div class="booking-form-field">
+              <label for="event-time">Event shift</label>
+              <select id="event-time" name="event_time" disabled>
+                <option value="Day" {% if form.event_time.value == 'Day' %}selected{% endif %}>Day</option>
+                <option value="Night" {% if form.event_time.value != 'Day' %}selected{% endif %}>Night</option>
+              </select>
+              {% if form.event_time.errors %}<small role="alert">{{ form.event_time.errors.0 }}</small>{% endif %}
+            </div>
+            <div class="booking-form-field">
+              <label for="guest-count">Guests</label>
+              <input id="guest-count" type="number" name="event_guest" min="1" value="{{ form.event_guest.value|default_if_none:'' }}" readonly required>
+              {% if form.event_guest.errors %}<small role="alert">{{ form.event_guest.errors.0 }}</small>{% endif %}
+            </div>
+            <div class="booking-form-field">
+              <label for="hall-price">Hall price</label>
+              <input id="hall-price" type="number" name="hall_price" min="0" step="1" value="{{ form.hall_price.value|default_if_none:'' }}" readonly required>
+              {% if form.hall_price.errors %}<small role="alert">{{ form.hall_price.errors.0 }}</small>{% endif %}
+            </div>
+            <fieldset class="booking-form-field full">
+              <legend class="booking-form-field-label">Hall portions</legend>
+              <div class="booking-form-checks">
+                {% for hall in form.event_hall.field.queryset %}
+                  <label class="check-chip">
+                    <input type="checkbox" name="event_hall" value="{{ hall.pk }}" id="event-hall-{{ hall.pk }}" {% if hall.pk|stringformat:'s' in selected_hall_ids %}checked{% endif %} disabled>
+                    <span>{{ hall }}</span>
+                  </label>
+                {% empty %}
+                  <span>No hall portions available.</span>
+                {% endfor %}
+              </div>
+              {% if form.event_hall.errors %}<small role="alert">{{ form.event_hall.errors.0 }}</small>{% endif %}
+            </fieldset>
+            <fieldset class="booking-form-field full">
+              <legend class="booking-form-field-label">Service type</legend>
+              <div class="booking-form-checks">
+                <label class="check-chip"><input type="radio" name="service" value="Table Service" {% if form.service.value == 'Table Service' %}checked{% endif %} disabled><span>Table service</span></label>
+                <label class="check-chip"><input type="radio" name="service" value="Buffet Service" {% if form.service.value == 'Buffet Service' or not form.service.value %}checked{% endif %} disabled><span>Buffet service</span></label>
+              </div>
+              {% if form.service.errors %}<small role="alert">{{ form.service.errors.0 }}</small>{% endif %}
+            </fieldset>
+            <fieldset class="booking-form-field full">
+              <legend class="booking-form-field-label">Booking status</legend>
+              <div class="booking-form-checks">
+                <label class="check-chip"><input type="radio" name="status" value="Confirmed" {% if form.status.value == 'Confirmed' %}checked{% endif %} disabled><span>Confirmed</span></label>
+                <label class="check-chip"><input type="radio" name="status" value="Advance" {% if form.status.value == 'Advance' %}checked{% endif %} disabled><span>Advance</span></label>
+                <label class="check-chip"><input type="radio" name="status" value="Pending" {% if form.status.value == 'Pending' or not form.status.value %}checked{% endif %} disabled><span>Pending</span></label>
+                <label class="check-chip"><input type="radio" name="status" value="Cancelled" {% if form.status.value == 'Cancelled' %}checked{% endif %} disabled><span>Cancelled</span></label>
+              </div>
+              {% if form.status.errors %}<small role="alert">{{ form.status.errors.0 }}</small>{% endif %}
+            </fieldset>
+            <div id="advance-amount-field" class="booking-form-field full advance-amount-field" {% if form.status.value != 'Advance' %}hidden{% endif %}>
+              <label for="advance-amount">Advance amount (Rs)</label>
+              <input id="advance-amount" type="number" name="advance_amount" min="1" step="1" inputmode="numeric" {% if form.hall_price.value %}max="{{ form.hall_price.value }}"{% endif %} value="{{ form.advance_amount.value|default_if_none:'' }}" readonly>
+              <small class="booking-field-hint">Enter an amount no greater than the total hall price.</small>
+              {% if form.advance_amount.errors %}<small role="alert">{{ form.advance_amount.errors.0 }}</small>{% endif %}
+            </div>
+            <fieldset class="booking-form-field full">
+              <legend class="booking-form-field-label">Payment method</legend>
+              <div class="booking-form-checks">
+                {% for value, label in form.payment_method.field.choices %}
+                  <label class="check-chip"><input type="radio" name="payment_method" value="{{ value }}" {% if form.payment_method.value == value %}checked{% endif %} disabled><span>{{ label }}</span></label> 
+                {% endfor %}
+              </div>
+              <small class="booking-field-hint">Choose a preferred method; record received payments separately.</small>
+              {% if form.payment_method.errors %}<small role="alert">{{ form.payment_method.errors.0 }}</small>{% endif %}
+            </fieldset>
+            <div class="booking-form-field full">
+              <label for="special-requirements">Special requirements</label>
+              <textarea id="special-requirements" name="special_req" maxlength="500" placeholder="Any special requirements for your event?" readonly>{{ form.special_req.value|default_if_none:'' }}</textarea>
+              {% if form.special_req.errors %}<small role="alert">{{ form.special_req.errors.0 }}</small>{% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="booking-form-summary">
+        <div class="summary-card">
+          <span class="summary-eyebrow">LIVE PREVIEW</span>
+          <h3>Your reservation</h3>
+          <p class="summary-intro">Your booking summary will take shape as you fill in the details.</p>
+          <div class="summary-meta">
+            <div class="summary-row"><span>Customer</span><strong>{{ booking.customer_name }}</strong></div>
+            <div class="summary-row"><span>Event</span><strong>{{ booking.event_name }}</strong></div>
+            <div class="summary-row"><span>Event date</span><strong>{{ booking.event_date|date:'d M Y' }}</strong></div>
+            <div class="summary-row"><span>Hall portions</span><strong>{% for hall in booking.event_hall.all %}{{ hall }}{% if not forloop.last %}, {% endif %}{% empty %}None selected{% endfor %}</strong></div>
+            <div class="summary-row"><span>Service</span><strong>{{ booking.get_service_display }}</strong></div>
+            <div class="summary-row"><span>Payment method</span><strong>{{ booking.get_payment_method_display|default:'Not selected' }}</strong></div>
+            {% if booking.status == 'Advance' %}<div class="summary-row"><span>Advance amount</span><strong>Rs {{ booking.advance_amount|default:'—' }}</strong></div>{% endif %}
+            <div class="summary-row"><span>Guests</span><strong>{{ booking.event_guest }}</strong></div>
+          </div>
+          <div class="summary-price">
+            <span>Hall price</span>
+            <strong>Rs {{ booking.hall_price }}</strong>
+          </div>
+          <div class="summary-status">
+            <span class="summary-status-dot"></span>
+            <span>Status</span>
+            <strong>{{ booking.status }}</strong>
+          </div>
+        </div>
+        <p class="booking-summary-note"><strong>Booking record</strong>ID {{ booking.booking_id }} · Created {{ booking.created_at|date:'d M Y' }} · <a href="{% url 'booking_change_history' booking.booking_id %}">{{ change_count }} change{{ change_count|pluralize }}</a></p>
+      </aside>
+    </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

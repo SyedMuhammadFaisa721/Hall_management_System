@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Staff Details | HallMaster{% endblock %}
+{% block page_key %}staff{% endblock %}
+{% block page_content %}
+<div class="staff-create-page">
+	<nav class="staff-breadcrumb" aria-label="Breadcrumb"><a href="{% url 'staff' %}">Staff &amp; Roles</a><span aria-hidden="true">/</span><span>{{ staff_obj.staff_id }}</span></nav>
+	<header class="staff-create-heading">
+		<div><span class="eyebrow">TEAM DIRECTORY <span class="staff-heading-dot"></span> STAFF PROFILE</span><h1>{{ staff_obj.staff_name }}</h1><p>Staff ID {{ staff_obj.staff_id }}</p></div>
+		<a class="text-button" href="{% url 'staff' %}">Back to staff</a>
+	</header>
+	<div class="staff-create-layout">
+		<section class="staff-create-form" aria-label="Staff details">
+			<section class="staff-form-section">
+				<div class="staff-section-heading"><span class="staff-section-index">01</span><div><h2>Profile information</h2><p>Staff identity and role.</p></div></div>
+				<div class="staff-field-grid">
+					<label class="staff-field"><span>Staff ID</span><input class="input" type="text" value="{{ staff_obj.staff_id }}" readonly></label>
+					<label class="staff-field"><span>Full name</span><input class="input" type="text" value="{{ staff_obj.staff_name }}" readonly></label>
+					<label class="staff-field"><span>Role</span><input class="input" type="text" value="{{ staff_obj.staff_role }}" readonly></label>
+				</div>
+			</section>
+			<section class="staff-form-section">
+				<div class="staff-section-heading"><span class="staff-section-index">02</span><div><h2>Contact &amp; identity</h2><p>Contact details on this staff profile.</p></div></div>
+				<div class="staff-field-grid">
+					<label class="staff-field"><span>Email address</span><input class="input" type="text" value="{{ staff_obj.staff_email|default_if_none:'' }}" readonly></label>
+					<label class="staff-field"><span>Phone number</span><input class="input" type="text" value="{{ staff_obj.staff_number }}" readonly></label>
+					<label class="staff-field"><span>National ID number</span><input class="input" type="text" value="{{ staff_obj.staff_nic_num }}" readonly></label>
+				</div>
+			</section>
+			<section class="staff-form-section staff-form-section-last">
+				<div class="staff-section-heading"><span class="staff-section-index">03</span><div><h2>Employment &amp; status</h2><p>Joining date and current employment status.</p></div></div>
+				<div class="staff-field-grid">
+					<label class="staff-field"><span>Joining date</span><input class="input" type="text" value="{{ staff_obj.staff_join_date|date:'M j, Y' }}" readonly></label>
+					<label class="staff-field"><span>Category</span><input class="input" type="text" value="{{ staff_obj.category }}" readonly></label>
+					<label class="staff-field"><span>Salary status</span><input class="input" type="text" value="{{ staff_obj.Salary_status }}" readonly></label>
+					<label class="staff-field"><span>Staff status</span><input class="input" type="text" value="{{ staff_obj.staff_status }}" readonly></label>
+				</div>
+			</section>
+			<div class="staff-form-footer"><a class="text-button" href="{% url 'staff' %}">Back</a><div class="staff-form-actions"><a class="primary-button" href="{% url 'edit_staff' staff_obj.staff_id %}">Edit staff member</a></div></div>
+		</section>
+	</div>
+</div>
+{% endblock %}
+{% block page_scripts %}
+<link rel="stylesheet" href="{% static 'css/addstaff.css' %}">
+{{ block.super }}
+{% endblock %}

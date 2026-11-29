@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Expenses | HallMaster{% endblock %}
 {% block page_content %}
 {% load humanize %}
@@ -96,7 +97,7 @@
             </div>
 
             <div class="table-scroll">
-                <table class="data-table">
+                <table class="data-table expense-ledger-table">
                     <thead>
                         <tr>
                             <th>EXPENSE ID</th>
@@ -106,18 +107,35 @@
                             <th>AMOUNT</th>
                             <th>PAID BY</th>
                             <th>STATUS</th>
+                            <th>ACTIONS</th>
                         </tr>
                     </thead>
                     <tbody>
 						{% for expense in page_obj %}
                         <tr>
-                            <td class="cell-primary">{{ expense.expense_id }}</td>
-                            <td class="cell-primary">{{ expense.expense_title }}</td>
-                            <td>{{ expense.expense_category }}</td>
-                            <td>{{ expense.date }}</td>
-                            <td class="cell-primary">Rs {{ expense.amount|intword|intcomma }}</td>
-                            <td>{{ expense.paid_by }}</td>
-                            <td><span class="status {{ expense.status|lower }} ">{{ expense.status }}</span></td>
+                            <td class="cell-primary" data-label="Expense ID">{{ expense.expense_id }}</td>
+                            <td class="cell-primary" data-label="Title">{{ expense.expense_title }}</td>
+                            <td data-label="Category">{{ expense.expense_category }}</td>
+                            <td data-label="Date">{{ expense.date }}</td>
+                            <td class="cell-primary" data-label="Amount">Rs {{ expense.amount|intword|intcomma }}</td>
+                            <td data-label="Paid by">{{ expense.paid_by }}</td>
+                            <td data-label="Status"><span class="status {{ expense.status|lower }}">{{ expense.status }}</span></td>
+                            <td data-label="Actions">
+                                <div class="table-actions">
+                                    <a class="icon-button operation-action operation-action-view" href="{% url 'view_expense' expense.expense_id %}" aria-label="View {{ expense.expense_id }}" title="View expense">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+                                    </a>
+                                    <a href="{% url 'edit_expense' expense.expense_id %}">
+                                        <button class="icon-button operation-action operation-action-edit" type="button" aria-label="Edit {{ expense.expense_id }}" title="Edit expense">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
+                                        </button>
+                                    </a>
+                                    {% if can_delete_records %}<button class="icon-button operation-action operation-action-delete" type="button" aria-label="Delete {{ expense.expense_id }}" title="Delete expense" data-delete-confirm data-delete-label="{{ expense.expense_id }}" data-delete-url="{% url 'delete_record' 'expense' expense.expense_id %}">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14M10 10v6m4-6v6"/></svg>
+                                    </button>
+                                    {% endif %}
+                                </div>
+                            </td>
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -163,4 +181,7 @@
 		</div>
         </div>
     </section>
+{% endblock %}
+{% block page_scripts %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/operations-tables.css' %}?v=3">
 {% endblock %}

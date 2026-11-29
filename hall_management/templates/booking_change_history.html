@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Booking Change History | HallMaster{% endblock %}
+{% block page_content %}
+<header class="page-heading booking-page-heading">
+  <div>
+    <span class="eyebrow">RESERVATIONS</span>
+    <h1>Booking change history</h1>
+    <p>{{ booking.booking_id }} · {{ booking.customer_name }} · {{ change_count }} change{{ change_count|pluralize }}</p>
+  </div>
+  <div class="heading-actions">
+    <a class="text-button" href="{% url 'view_booking' booking.booking_id %}">Back to booking</a>
+    <a class="primary-button" href="{% url 'edit_booking' booking.booking_id %}">Edit booking</a>
+  </div>
+</header>
+
+<section class="booking-form-shell">
+  <div class="booking-form-card">
+    {% if history %}
+      {% for entry in history %}
+        <section class="booking-form-section" aria-label="Change {{ forloop.counter }}">
+          <div class="booking-form-section-heading">
+            <span class="booking-section-index">{{ forloop.counter|stringformat:"02d" }}</span>
+            <div>
+              <h2>{{ entry.changed_at|date:'d M Y, h:i A' }}</h2>
+              <p>Changed by {{ entry.actor_role }} · {{ entry.actor_name }}</p>
+            </div>
+          </div>
+          <div class="booking-form-grid">
+            {% for change in entry.changes %}
+              <div class="booking-form-field">
+                <label>{{ change.field }}</label>
+                {% if change.field|lower == 'event hall' %}
+                  <p><strong>From:</strong></p>
+                  <div class="booking-change-hall-list">
+                    {% for portion in change.old %}<span class="booking-change-hall-chip">Hall {{ portion }}</span>{% empty %}<span class="booking-change-hall-empty">None selected</span>{% endfor %}
+                  </div>
+                  <p><strong>To:</strong></p>
+                  <div class="booking-change-hall-list">
+                    {% for portion in change.new %}<span class="booking-change-hall-chip">Hall {{ portion }}</span>{% empty %}<span class="booking-change-hall-empty">None selected</span>{% endfor %}
+                  </div>
+                {% else %}
+                  <p><strong>From:</strong> {{ change.old|default_if_none:'—' }}</p>
+                  <p><strong>To:</strong> {{ change.new|default_if_none:'—' }}</p>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        </section>
+      {% endfor %}
+    {% else %}
+      <div class="booking-form-section">
+        <h2>No changes recorded yet</h2>
+        <p>Changes made from now on will appear here with the editor and timestamp.</p>
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
+{% block page_scripts %}
+<link rel="stylesheet" href="{% static 'css/booking-change-history.css' %}">
+{{ block.super }}
+{% endblock %}

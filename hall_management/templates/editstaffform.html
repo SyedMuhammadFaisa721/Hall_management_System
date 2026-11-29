@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Edit Staff Member | HallMaster{% endblock %}
+{% block page_key %}staff{% endblock %}
+{% block page_content %}
+<div class="staff-create-page">
+	<nav class="staff-breadcrumb" aria-label="Breadcrumb"><a href="{% url 'staff' %}">Staff &amp; Roles</a><span aria-hidden="true">/</span><span>Edit member</span></nav>
+
+	<header class="staff-create-heading">
+		<div>
+			<span class="eyebrow">TEAM DIRECTORY <span class="staff-heading-dot"></span> EDIT PROFILE</span>
+			<h1>Edit team member</h1>
+			<p>Update the profile, contact and employment details for this team member.</p>
+		</div>
+		<a class="text-button" href="{% url 'staff' %}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6M9 12h12"/></svg>Back to staff</a>
+	</header>
+
+	<div class="staff-create-layout">
+		<form class="staff-create-form" id="add-staff-form" method="post">
+			{% csrf_token %}
+			{% if messages %}<div class="staff-form-notices" role="status">{% for message in messages %}<p>{{ message }}</p>{% endfor %}</div>{% endif %}
+			{% if form.non_field_errors %}<div class="staff-form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+			<section class="staff-form-section" aria-labelledby="staff-profile-title">
+				<div class="staff-section-heading">
+					<span class="staff-section-index">01</span>
+					<div><h2 id="staff-profile-title">Profile information</h2><p>Start with the details your team will recognize.</p></div>
+				</div>
+				<div class="staff-field-grid">
+					<label class="staff-field staff-field-wide"><span>Full name <i>Required</i></span>{{ form.staff_name }}<small>Use the name shown on their official documents.</small>{% for error in form.staff_name.errors %}<small class="staff-field-error">{{ error }}</small>{% endfor %}</label>
+					<div class="staff-field"><span>Staff ID</span><div class="staff-id-field"><span class="staff-id-mark">HM</span><input class="input" name="staff_id" type="text" value="{{ form.instance.staff_id }}" readonly aria-label="Staff ID"></div><small>This identifier is assigned automatically and cannot be changed.</small></div>
+					<label class="staff-field"><span>Role <i>Required</i></span>{{ form.staff_role }}{% for error in form.staff_role.errors %}<small class="staff-field-error">{{ error }}</small>{% endfor %}</label>
+				</div>
+			</section>
+
+			<section class="staff-form-section" aria-labelledby="staff-contact-title">
+				<div class="staff-section-heading">
+					<span class="staff-section-index">02</span>
+					<div><h2 id="staff-contact-title">Contact &amp; identity</h2><p>Keep the team's contact record accurate and up to date.</p></div>
+				</div>
+				<div class="staff-field-grid">
+					<label class="staff-field"><span>Email address <i id="staff-email-required" hidden>Required for managers</i></span><div class="staff-email-input">{{ form.staff_email }}</div><small id="staff-email-hint">Required for manager email verification; optional for other roles.</small>{% for error in form.staff_email.errors %}<small class="staff-field-error">{{ error }}</small>{% endfor %}</label>
+					<label class="staff-field"><span>Phone number <i>Required</i></span><div class="staff-phone-field"><span aria-hidden="true">+92</span>{{ form.staff_number }}</div>{% for error in form.staff_number.errors %}<small class="staff-field-error">{{ error }}</small>{% endfor %}</label>
+					<label class="staff-field staff-field-wide"><span>National ID number <i>Required</i></span>{{ form.staff_nic_num }}<small>Stored with the staff record for identity verification.</small>{% for error in form.staff_nic_num.errors %}<small class="staff-field-error">{{ error }}</small>{% endfor %}</label>
+				</div>
+			</section>
+
+			<section class="staff-form-section staff-form-section-last" aria-labelledby="staff-employment-title">
+				<div class="staff-section-heading">
+					<span class="staff-section-index">03</span>
+					<div><h2 id="staff-employment-title">Employment &amp; status</h2><p>Set the joining date, staff category and current record status.</p></div>
+				</div>
+				<div class="staff-field-grid">
+					<label class="staff-field"><span>Joining date <i>Required</i></span>{{ form.staff_join_date }}{% for error in form.staff_join_date.errors %}<small class="staff-field-error">{{ error }}</small>{% endfor %}</label>
+					<label class="staff-field"><span>Category <i>Required</i></span>{{ form.category }}<small>Staff category (up to 20 characters).</small>{% for error in form.category.errors %}<small class="staff-field-error">{{ error }}</small>{% endfor %}</label>
+					<label class="staff-field"><span>Salary status <i>Required</i></span>{{ form.Salary_status }}{% for error in form.Salary_status.errors %}<small class="staff-field-error">{{ error }}</small>{% endfor %}</label>
+					<label class="staff-field"><span>Staff status <i>Required</i></span>{{ form.staff_status }}<small>Choose the current status of this staff record.</small>{% for error in form.staff_status.errors %}<small class="staff-field-error">{{ error }}</small>{% endfor %}</label>
+				</div>
+			</section>
+
+			<div class="staff-form-footer">
+				<p><span class="staff-required-mark">*</span> Required fields</p>
+				<div class="staff-form-actions"><a class="text-button" href="{% url 'staff' %}">Cancel</a><button class="primary-button" type="submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Update team member</button></div>
+			</div>
+		</form>
+
+		<aside class="staff-create-aside" aria-label="Staff profile preview">
+			<div class="staff-preview-label"><span class="staff-live-dot"></span> PROFILE PREVIEW</div>
+			<div class="staff-preview-person"><span class="staff-preview-avatar" id="staff-preview-avatar">ST</span><div><strong id="staff-preview-name">New team member</strong><span id="staff-preview-role">Select a role</span></div></div>
+			<div class="staff-preview-divider"></div>
+			<div class="staff-preview-meta"><span>Workspace</span><strong>Royal Palace Hall</strong></div>
+			<div class="staff-preview-meta"><span>Staff status</span><strong class="staff-active-label" id="staff-preview-status"><i></i><span>Active</span></strong></div>
+			<div class="staff-access-summary"><span class="staff-access-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></svg></span><span><strong>Staff role</strong><small>The selected role appears on this staff profile.</small></span></div>
+			<div class="staff-aside-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg><p>Staff details are saved securely. Managers receive sign-in details after email confirmation.</p></div>
+			<div class="staff-preview-watermark" aria-hidden="true">HM</div>
+		</aside>
+	</div>
+</div>
+{% endblock %}
+{% block page_scripts %}
+<link rel="stylesheet" href="{% static 'css/addstaff.css' %}">
+{{ block.super }}
+<script defer src="{% static 'javascript/addstaff.js' %}"></script>
+{% endblock %}

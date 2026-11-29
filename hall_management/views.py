@@ -1,3 +1,4 @@
+import ast
 import logging
 import random
 import secrets
@@ -10,7 +11,8 @@ from django.conf import settings
 from django.shortcuts import get_object_or_404, render , redirect
 from django.contrib.auth import login, logout
 from django.contrib.auth import get_user_model
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_required, permission_required
+from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied
 from django.core import signing
@@ -19,15 +21,30 @@ from django.core.mail import EmailMultiAlternatives, get_connection
 from django.core.signing import BadSignature
 from django.db import transaction
 from .form import hallmaster_user_creation, new_booking , new_expense ,new_inventory ,new_staff ,new_inventory_category, loginform , new_payment
+from .settings_forms import HallMasterAccountSettingsForm, HallMasterWorkspaceSettingsForm
 from django.views.generic import ListView
 from django.contrib import messages
 from django.http import Http404, HttpResponse, JsonResponse
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.db.models import Count, Q
+from django.db.models.functions import ExtractYear
 from django.db.models.functions import ExtractMonth, ExtractYear
 from django.core.paginator import Paginator
-from .models import Hall_portion, newbooking , staff , expense , Inventory, InventoryCategory , payment
+from .models import (
+    BookingChangeHistory,
+    HallMasterUserPreferences,
+    HallMasterWorkspaceSettings,
+    Hall_portion,
+    newbooking,
+    staff,
+    expense,
+    Inventory,
+    InventoryCategory,
+    payment,
+)
+from .permissions import can_delete_records
+from complain_user_app.models import complain_box as user_complaint
 from django.db.models import Sum ,Max 
 from datetime import date , datetime , timedelta
 from django.utils.crypto import get_random_string
@@ -735,8 +752,12 @@ def booking_view(request):
     booking_status_filter = request.GET.get('status', '')
     booking_date = request.GET.get('event_date', '')
 
-    booking_list = newbooking.objects.all().order_by('-booking_id')
-    today_booking_list = newbooking.objects.filter(created_at=today).order_by('-booking_id')
+    booking_list = newbooking.objects.annotate(
+        change_count=Count('change_history', distinct=True),
+    ).order_by('-booking_id')
+    today_booking_list = newbooking.objects.filter(created_at=today).annotate(
+        change_count=Count('change_history', distinct=True),
+    ).order_by('-booking_id')
     if search:
         search_filter = (
             Q(customer_name__icontains = search)|
@@ -783,6 +804,157 @@ def booking_view(request):
                 'today_page_obj': today_page_obj,
             }
     return render(request, 'bookings.html', context)
+
+# START: Booking change history backend.
+def _booking_history_value(value):
+    if isinstance(value, (date, datetime)):
+        return value.isoformat()
+    if isinstance(value, Decimal):
+        return str(value)
+    if isinstance(value, (list, tuple)):
+        return [_booking_history_value(item) for item in value]
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    return str(value)
+
+
+def _booking_change_entries(booking, form):
+    changes = []
+    for field_name in form.changed_data:
+        if field_name == 'event_hall':
+            old_value = sorted(
+                booking.event_hall.values_list('portion_name', flat=True),
+            )
+            new_value = sorted(
+                hall.portion_name
+                for hall in form.cleaned_data[field_name]
+            )
+        else:
+            old_value = getattr(booking, field_name)
+            new_value = form.cleaned_data[field_name]
+        if old_value == new_value:
+            continue
+        changes.append({
+            'field': form.fields[field_name].label or field_name.replace('_', ' ').title(),
+            'old': _booking_history_value(old_value),
+            'new': _booking_history_value(new_value),
+        })
+    return changes
+
+
+def _booking_actor_role(user):
+    group_names = {
+        group_name.casefold()
+        for group_name in user.groups.values_list('name', flat=True)
+    }
+    if user.is_superuser or 'hall owner' in group_names:
+        return 'Owner'
+    if 'manager' in group_names:
+        return 'Manager'
+    return 'Staff'
+# END: Booking change history backend.
+
+
+# START: Normalize event-hall history values for display.
+def _booking_history_hall_values(value):
+    if isinstance(value, str):
+        try:
+            value = ast.literal_eval(value)
+        except (ValueError, SyntaxError):
+            return [value] if value else []
+    if isinstance(value, str):
+        return [value] if value else []
+    if isinstance(value, (list, tuple)):
+        return [str(portion) for portion in value]
+    return [str(value)] if value is not None else []
+# END: Normalize event-hall history values for display.
+
+
+@login_required(login_url='login')
+def editbookingform(request, booking_id):
+    booking = get_object_or_404(newbooking, booking_id = booking_id)
+    if request.method == 'POST':
+        form = new_booking(request.POST , instance = booking )
+        if form.is_valid():
+            # START: Record actual booking changes with their actor.
+            changes = _booking_change_entries(
+                newbooking.objects.get(pk=booking.pk),
+                form,
+            )
+            actor_role = _booking_actor_role(request.user)
+            actor_name = request.user.get_full_name().strip() or request.user.get_username()
+            with transaction.atomic():
+                booking = form.save()
+                payment.objects.filter(
+                    booking=booking,
+                    refference_num='None',
+                ).update(
+                    method=booking.payment_method,
+                    amount=booking.hall_price,
+                    payment_status='Advance' if booking.advance_amount else 'Pending',
+                )
+                if changes:
+                    BookingChangeHistory.objects.create(
+                        booking=booking,
+                        changed_by=request.user,
+                        actor_name=actor_name,
+                        actor_role=actor_role,
+                        changes=changes,
+                    )
+            # END: Record actual booking changes with their actor.
+            messages.success(request , 'Booking Updated Successfully')
+            return redirect('bookings')
+    else:
+        form = new_booking(instance = booking)
+    today = timezone.localdate()
+    selected_hall_ids = {
+        str(hall_id) for hall_id in (form['event_hall'].value() or [])
+    }
+    context = {
+        'form': form,
+        'booking_conflict_date': form.booking_conflict_date,
+        'min_event_date': min(today, booking.event_date).isoformat(),
+        'selected_hall_ids': selected_hall_ids,
+        }
+    return render(request , 'editbookingform.html' , context)
+
+@login_required(login_url='login')
+def view_booking(request , booking_id):
+    booking = get_object_or_404(newbooking , booking_id = booking_id)
+    form = new_booking(instance=booking)
+    selected_hall_ids = {
+        str(hall_id) for hall_id in (form['event_hall'].value() or [])
+    }
+    context = {
+        'booking': booking,
+        'form': form,
+        'selected_hall_ids': selected_hall_ids,
+        'change_count': booking.change_history.count(),
+    }
+    return render(request, 'view_booking.html', context)
+
+
+@login_required(login_url='login')
+def booking_change_history(request, booking_id):
+    booking = get_object_or_404(newbooking, booking_id=booking_id)
+    history = list(booking.change_history.select_related('changed_by').all())
+    for entry in history:
+        for change in entry.changes:
+            if (
+                isinstance(change, dict)
+                and str(change.get('field', '')).casefold() == 'event hall'
+            ):
+                change['old'] = _booking_history_hall_values(change.get('old'))
+                change['new'] = _booking_history_hall_values(change.get('new'))
+    return render(
+        request,
+        'booking_change_history.html',
+        {
+            'booking': booking,
+            'history': history,
+            'change_count': len(history),
+        },
+    )
 @login_required(login_url='login')
 def export_booking_data(request):
     today = datetime.now()
@@ -1369,6 +1541,28 @@ def Expenses_view(request):
     } 
     return render(request , 'expenses.html' , context)
 @login_required(login_url='login')
+def edit_expenseform(request , expense_id):
+    expense_obj = get_object_or_404(expense , expense_id = expense_id)
+    if request.method == 'POST':
+        form =new_expense(request.POST , instance = expense_obj)
+        if form.is_valid():
+            form.save()
+            messages.success(request , 'Expense Updated Successfully')
+            return redirect('expenses')
+    else:
+        form = new_expense(instance = expense_obj)
+    context={
+        'form':form
+    }
+    return render(request , 'editexpense.html' , context)
+@login_required(login_url='login')
+def view_expenseform(request , expense_id):
+    expense_obj = get_object_or_404(expense , expense_id = expense_id)
+    context={
+        'expense_obj':expense_obj
+    }
+    return render(request , 'viewexpense.html' , context)
+@login_required(login_url='login')
 def expense_data_download(request):
     data = expense.objects.all().order_by('-expense_id')
     today = datetime.now()
@@ -1403,7 +1597,43 @@ def expense_data_download(request):
 
 @login_required(login_url='login')
 def Booking_history_view(request):
-    return render(request, 'booking_history.html', {'page': 'booking-history'})
+    current_year = timezone.localdate().year
+    yearly_data = (
+        newbooking.objects.annotate(year=ExtractYear('event_date')).values('year').annotate(
+            total_booking = Count('booking_id'),
+            confirmed_booking = Count('booking_id',filter=Q(status__in=['confirmed', 'Confirmed', 'confirm', 'Confirm' , 'Comfirmed'])),
+            cacelled_booking = Count('booking_id',filter=Q(status__in=['cancelled', 'Cancelled', 'Cancel', 'Cancel'])),
+        ).order_by('-year')
+    )
+    yearly_counts = {
+        int(row['year']): row
+        for row in yearly_data
+        if row['year'] is not None
+    }
+    history_rows = []
+    for year in range(current_year, current_year - 30, -1):
+        row = yearly_counts.get(year, {})
+        history_rows.append({
+            'year': year,
+            'total': row.get('total_booking', 0),
+            'confirmed': row.get('confirmed_booking', 0),
+            'cancelled': row.get('cacelled_booking', 0),
+        })
+
+    history_totals = {
+        'total': sum(row['total'] for row in history_rows),
+        'confirmed': sum(row['confirmed'] for row in history_rows),
+        'cancelled': sum(row['cancelled'] for row in history_rows),
+    }
+    context = {
+        'yearly_data': yearly_data,
+        'history_rows': history_rows,
+        'history_totals': history_totals,
+        'current_year': current_year,
+        'page': 'booking-history',
+    }
+
+    return render(request, 'booking_history.html', context)
 
 
 @login_required(login_url='login')
@@ -2063,11 +2293,136 @@ def Staff_view(request):
 
     return render(request , 'staff.html' , context) 
 @login_required(login_url='login')
-def Notifications_view(request):
-    return render(request , 'notifications.html')
+def complain_box_view(request):
+    complaints = user_complaint.objects.order_by('-created_at', '-complain_id')
+    search = request.GET.get('q', '').strip()[:100]
+    status_filter = request.GET.get('status', '').strip()
+    status_options = list(
+        user_complaint.objects.order_by('status')
+        .values_list('status', flat=True)
+        .distinct()
+    )
+
+    if status_filter not in status_options:
+        status_filter = ''
+    elif status_filter:
+        complaints = complaints.filter(status=status_filter)
+
+    if search:
+        complaints = complaints.filter(
+            Q(complain_id__icontains=search)
+            | Q(customer_name__icontains=search)
+            | Q(customer_email__icontains=search)
+            | Q(user_contact__icontains=search)
+            | Q(booking_reference__icontains=search)
+            | Q(subject__icontains=search)
+            | Q(message__icontains=search)
+        )
+
+    complaint_count = user_complaint.objects.count()
+    page_obj = Paginator(complaints, 20).get_page(request.GET.get('page'))
+    for complaint in page_obj.object_list:
+        complaint.evidence_is_image = (
+            bool(complaint.evidence)
+            and complaint.evidence.name.lower().endswith(('.jpg', '.jpeg', '.png'))
+        )
+
+    return render(
+        request,
+        'complain_box.html',
+        {
+            'page': 'complain-box',
+            'page_obj': page_obj,
+            'complaint_count': complaint_count,
+            'open_complaint_count': user_complaint.objects.filter(status__iexact='Open').count(),
+            'in_progress_complaint_count': user_complaint.objects.filter(status__iexact='In progress').count(),
+            'resolved_complaint_count': user_complaint.objects.filter(status__iexact='Resolved').count(),
+            'status_options': status_options,
+            'search': search,
+            'status_filter': status_filter,
+        },
+    )
+
+
+# START: Settings page backend
+def _can_manage_workspace_settings(user):
+    return user.is_authenticated and (
+        user.is_superuser
+        or user.groups.filter(name__in=['Hall Owner', 'Manager']).exists()
+    )
+
+
 @login_required(login_url='login')
 def Settings_view(request):
-    return render(request , 'settings.html')
+    can_manage_settings = _can_manage_workspace_settings(request.user)
+    preferences, _ = HallMasterUserPreferences.objects.get_or_create(
+        user=request.user,
+    )
+    workspace_settings, _ = HallMasterWorkspaceSettings.objects.get_or_create(
+        pk=1,
+    )
+
+    if request.method == 'POST':
+        account_form = HallMasterAccountSettingsForm(
+            request.POST,
+            user=request.user,
+            preferences=preferences,
+        )
+        workspace_form = HallMasterWorkspaceSettingsForm(
+            request.POST if can_manage_settings else None,
+            instance=workspace_settings,
+            can_manage=can_manage_settings,
+        )
+        account_is_valid = account_form.is_valid()
+        workspace_is_valid = (
+            workspace_form.is_valid() if can_manage_settings else True
+        )
+
+        if account_is_valid and workspace_is_valid:
+            with transaction.atomic():
+                password_changed = account_form.save()
+                if can_manage_settings:
+                    workspace_form.save()
+
+            if password_changed:
+                update_session_auth_hash(request, request.user)
+            messages.success(request, 'Your settings have been saved.')
+            return redirect('settings')
+    else:
+        account_form = HallMasterAccountSettingsForm(
+            user=request.user,
+            preferences=preferences,
+        )
+        workspace_form = HallMasterWorkspaceSettingsForm(
+            instance=workspace_settings,
+            can_manage=can_manage_settings,
+        )
+
+    role_names = set(request.user.groups.values_list('name', flat=True))
+    if request.user.is_superuser:
+        role_label = 'Administrator'
+    elif 'Hall Owner' in role_names:
+        role_label = 'Hall Owner'
+    elif 'Manager' in role_names:
+        role_label = 'Manager'
+    elif request.user.is_staff:
+        role_label = 'Staff'
+    else:
+        role_label = 'Member'
+
+    return render(
+        request,
+        'settings.html',
+        {
+            'page': 'settings',
+            'account_form': account_form,
+            'workspace_form': workspace_form,
+            'can_manage_settings': can_manage_settings,
+            'role_label': role_label,
+        },
+    )
+# END: Settings page backend
+
 # START: Booking form backend
 @login_required(login_url='login')
 def New_booking(request):
@@ -2183,6 +2538,24 @@ def New_staff(request):
         form = new_staff()
     context = {'form': form}
     return render(request, 'addstaff.html', context)
+@login_required(login_url='login')
+def edit_staff(request, staff_id):
+    staff_obj = get_object_or_404(staff , staff_id = staff_id)
+    if request.method == 'POST':
+        form = new_staff(request.POST , instance= staff_obj)
+        if form.is_valid():
+            form.save()
+            messages.success(request , "Staff updated successfully.")
+            return redirect('staff')
+    else:
+        form = new_staff(instance= staff_obj)
+    context = {'form': form, 'staff_obj': staff_obj}
+    return render(request , 'editstaffform.html' , context)
+@login_required(login_url='login')
+def view_staff(request , staff_id):
+    staff_obj = get_object_or_404(staff , staff_id = staff_id)
+    context = {'staff_obj':staff_obj}
+    return render(request , 'viewstaffform.html' , context)
 
 
 @require_http_methods(['GET', 'POST'])
@@ -2286,7 +2659,7 @@ def New_inventory(request):
         if form.is_valid():
             form.save()
             messages.success(request , "Inventory created successfully.")
-            return redirect('inventoryform')
+            return redirect('inventory')
         else:
             messages.error(request , "Please correct the errors below.")
     else:
@@ -2295,6 +2668,28 @@ def New_inventory(request):
                'inventory_categories':inventory_categories
                }
     return render(request , 'addinventory.html' , context)
+@login_required(login_url='login')
+def edit_inventory(request , id):
+    inventory_obj = get_object_or_404(Inventory , id = id)
+    inventory_categories = InventoryCategory.objects.all()
+    if request.method == 'POST':
+        form = new_inventory(request.POST , instance = inventory_obj)
+        if form.is_valid():
+            form.save()
+            messages.success(request , "Inventory updated successfully.")
+            return redirect('inventory')
+    else:
+        form = new_inventory(instance = inventory_obj)
+    context = {'form': form, 'inventory_categories': inventory_categories}
+    return render(request , 'editinventoryform.html' , context)
+@login_required(login_url='login')
+def view_inventory(request , id):
+    inventory_obj = get_object_or_404(Inventory , id = id)
+    context = {'inventory_obj':inventory_obj}
+    return render(request , 'viewinventory.html' , context)
+
+        
+
 @login_required(login_url='login')
 def New_inventory_category(request):
     if request.method =='POST':
@@ -2320,7 +2715,36 @@ def can_manage_users(user):
 
 
 @login_required(login_url='login')
+@require_POST
+def delete_record(request, record_type, record_id):
+    if not can_delete_records(request.user):
+        raise PermissionDenied(
+            "You do not have permission to delete records. Only Hall Owner can access this action."
+        )
+
+    record_types = {
+        'booking': (newbooking, 'bookings'),
+        'payment': (payment, 'payments'),
+        'expense': (expense, 'expenses'),
+        'staff': (staff, 'staff'),
+        'inventory': (Inventory, 'inventory'),
+    }
+    record_config = record_types.get(record_type)
+    if record_config is None:
+        raise Http404('Record type not found')
+
+    model, destination = record_config
+    record = get_object_or_404(model, pk=record_id)
+    record.delete()
+    messages.success(request, 'Deleted successfully.', extra_tags='record-delete')
+    return redirect(destination)
+
+
+@login_required(login_url='login')
 def users_page(request):
+    if not request.user.has_perm('auth.view_user'):
+        raise PermissionDenied("You do not have permission to access this page.\nOnly Hall Owner can access this page.")
+
     user_model = get_user_model()
     accounts = user_model._default_manager.order_by('-date_joined', 'username')
     user_rows = []
@@ -2345,13 +2769,32 @@ def users_page(request):
         'inactive_users': sum(not account['account'].is_active for account in user_rows),
         'admin_users': sum(account['account'].is_superuser for account in user_rows),
         'can_add_user': can_manage_users(request.user),
+        'can_delete_users': can_delete_records(request.user),
     })
+
+
+@login_required(login_url='login')
+@require_POST
+def delete_user(request, user_id):
+    if not can_delete_records(request.user):
+        raise PermissionDenied(
+            "You do not have permission to delete users. Only Hall Owner can access this action."
+        )
+
+    user_model = get_user_model()
+    account = get_object_or_404(user_model, pk=user_id)
+    if account.pk == request.user.pk:
+        raise PermissionDenied("You cannot delete your own account.")
+
+    account.delete()
+    messages.success(request, 'User deleted successfully.', extra_tags='record-delete')
+    return redirect('users')
 
 
 @login_required(login_url='login')
 def user_create(request):
     if not can_manage_users(request.user):
-        raise PermissionDenied
+        raise PermissionDenied("You do not have permission to access this page.\nOnly Hall Owner can access this page.")
 
     form = hallmaster_user_creation(
         request.POST or None,
@@ -2403,7 +2846,7 @@ def tester(request):
         pre = today.strftime('%b')
         next = month + 1
         todays = datetime.now().month
-        previous_month = today +1
+       # previous_month = today +1
         previous_month_name = today.strftime("%b")
         print(previous_month_name)
         context = {
@@ -2411,6 +2854,6 @@ def tester(request):
             'next':next,
             'today':today,
         }
-        return render(request , "testerbase.html" ,context)
+        return render(request , "editbookingform.html" ,context)
 
 # Create your views here

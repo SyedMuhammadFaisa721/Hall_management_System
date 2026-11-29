@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     'django.contrib.humanize',
     'django.contrib.staticfiles',
     'hall_management',
+    'complain_user_app',
     'axes',
 ]
 LOGIN_URL      = '/login'
@@ -60,6 +61,7 @@ AUTHENTICATION_BACKENDS = [
 ]
 
 ROOT_URLCONF = 'Hall_managemnet.urls'
+handler403 = 'Hall_managemnet.urls.handler403'
 
 TEMPLATES = [
     {
@@ -127,6 +129,8 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
+MEDIA_URL = '/media/'
+MEDIA_ROOT = BASE_DIR / 'media'
 MAILERS = {
     'default': {
         'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',

@@ -1,5 +1,7 @@
+from django.conf import settings
 from django.db import models
 from django.utils import timezone
+from django.core.validators import MaxValueValidator, MinValueValidator
 from datetime import datetime
 from decimal import Decimal
 
@@ -79,6 +81,111 @@ class newbooking(models.Model):
         super().save(*args , **kwargs)
     def __str__(self):
         return self.booking_id
+
+# START: Booking change history backend.
+class BookingChangeHistory(models.Model):
+    booking = models.ForeignKey(
+        newbooking,
+        on_delete=models.CASCADE,
+        related_name='change_history',
+    )
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='booking_changes',
+    )
+    actor_name = models.CharField(max_length=150)
+    actor_role = models.CharField(max_length=30)
+    changes = models.JSONField(default=list)
+    changed_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-changed_at', '-pk']
+
+    def __str__(self):
+        return f'{self.booking.booking_id} changed by {self.actor_role}'
+# END: Booking change history backend.
+
+# START: Settings page backend models
+class HallMasterUserPreferences(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='hallmaster_preferences',
+    )
+    phone = models.CharField(max_length=30, blank=True)
+    email_notifications = models.BooleanField(default=True)
+    booking_alerts = models.BooleanField(default=True)
+    payment_alerts = models.BooleanField(default=True)
+    reminder_alerts = models.BooleanField(default=False)
+    compact_mode = models.BooleanField(default=False)
+    desktop_sidebar = models.BooleanField(default=True)
+
+    def __str__(self):
+        return f'Preferences for {self.user}'
+
+
+class HallMasterWorkspaceSettings(models.Model):
+    BOOKING_STATUS_CHOICES = [
+        ('Pending', 'Pending'),
+        ('Confirmed', 'Confirmed'),
+    ]
+    CURRENCY_CHOICES = [
+        ('PKR', 'PKR — Pakistani Rupee'),
+        ('USD', 'USD — US Dollar'),
+    ]
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    venue_name = models.CharField(max_length=150, default='Royal Palace Hall')
+    venue_phone = models.CharField(max_length=30, default='+92 21 3586 2200')
+    venue_email = models.EmailField(default='events@royalpalace.pk')
+    venue_capacity = models.PositiveIntegerField(default=600)
+    venue_address = models.CharField(max_length=255, default='Plot 18, Shahrah-e-Faisal')
+    venue_city = models.CharField(max_length=100, default='Karachi, Pakistan')
+    booking_duration = models.PositiveSmallIntegerField(
+        default=6,
+        validators=[MinValueValidator(1), MaxValueValidator(24)],
+    )
+    advance_percent = models.PositiveSmallIntegerField(
+        default=30,
+        validators=[MaxValueValidator(100)],
+    )
+    default_status = models.CharField(
+        max_length=20,
+        choices=BOOKING_STATUS_CHOICES,
+        default='Pending',
+    )
+    cancellation_policy = models.TextField(
+        default='Deposits are refundable up to 30 days before the event.',
+    )
+    currency = models.CharField(
+        max_length=3,
+        choices=CURRENCY_CHOICES,
+        default='PKR',
+    )
+    payment_methods = models.CharField(
+        max_length=200,
+        default='Cash, bank transfer, card and online',
+    )
+    invoice_prefix = models.CharField(max_length=20, default='INV-')
+    tax_rate = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        default=0,
+        validators=[MinValueValidator(0), MaxValueValidator(100)],
+    )
+    payment_terms = models.PositiveSmallIntegerField(default=14)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return 'HallMaster workspace settings'
+# END: Settings page backend models.
 
 class expense(models.Model):
     expense_id      = models.CharField(max_length=10 , primary_key=True , editable=False)
@@ -189,5 +296,8 @@ class payment(models.Model):
           return self.amount - (self.booking.advance_amount or 0)
      # END: Payment remaining amount calculation
      def __str__(self):
-          return self.payment_id    
+          return self.payment_id   
+
+
+
 # Create your models here.
