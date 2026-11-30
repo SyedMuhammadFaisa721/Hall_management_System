@@ -7,8 +7,9 @@
   <meta name="theme-color" content="#080b0d">
   <meta name="description" content="Sign in to HallMaster venue management">
   <title>Sign in | HallMaster</title>
-  <link rel="stylesheet" href="{% static 'css/login.css' %}?v=3">
-  <script src="{% static 'javascript/login.js' %}" defer></script>
+  <link rel="icon" type="image/svg+xml" href="{% static 'images/favicon.svg' %}?v=2">
+  <link rel="stylesheet" href="{% static 'css/login.css' %}?v=5">
+  <script src="{% static 'javascript/login.js' %}?v=3" defer></script>
 </head>
 <body class="login-page">
   <main class="login-shell">
@@ -33,14 +34,34 @@
         <span class="form-kicker">WORKSPACE ACCESS</span>
         <h1 id="login-title">Welcome back</h1>
         <p class="login-intro">Sign in to continue to your venue workspace.</p>
+        <p class="login-lockout-note">
+          After 3 incorrect passwords, this IP is blocked for 30 minutes. Another incorrect attempt after that block escalates it to 1 day, then permanently. Your account itself is not blocked.
+        </p>
 
         {% if failure_limit %}
           <p class="form-message visible" role="alert" aria-live="assertive">
-            Wrong username or password. You have 0 login attempts remaining.
+            Sign-in is temporarily locked after too many unsuccessful attempts. Please wait before trying again, or contact your administrator.
           </p>
         {% else %}
           <form method="POST" class="login-form" id="login-form">
             {% csrf_token %}
+            {% if ip_lockout_message %}
+              <p class="form-message visible ip-lockout-message" role="alert" aria-live="assertive">
+                {{ ip_lockout_message }}
+              </p>
+            {% elif form.non_field_errors %}
+              <p class="form-message visible login-error-message" role="alert" aria-live="assertive">
+                {{ form.non_field_errors.0 }}
+                {% if remaining_attempts != None %}
+                  You have {{ remaining_attempts }} login attempt{{ remaining_attempts|pluralize }} remaining.
+                {% endif %}
+              </p>
+            {% endif %}
+            {% if ip_lockout_until %}
+              <p class="lockout-countdown" role="timer">
+                Time remaining: <time id="ip-lockout-countdown" data-until="{{ ip_lockout_until }}">--:--:--</time>
+              </p>
+            {% endif %}
             <div class="field-group">
               <label for="id_username">User Name</label>
               {{ form.username }}
@@ -58,15 +79,7 @@
               <label class="remember-option"><input type="checkbox" name="remember"><span>Remember this device</span></label>
               <a href="mailto:events@royalpalace.pk?subject=HallMaster%20account%20access">Forgot password?</a>
             </div>
-            <button class="sign-in-button" type="submit">Sign in <span aria-hidden="true">→</span></button>
-            {% if form.non_field_errors %}
-              <p class="form-message visible" role="alert" aria-live="assertive">
-                {{ form.non_field_errors.0 }}
-                {% if remaining_attempts != None %}
-                  You have {{ remaining_attempts }} login attempt{{ remaining_attempts|pluralize }} remaining.
-                {% endif %}
-              </p>
-            {% endif %}
+            <button class="sign-in-button" type="submit" {% if ip_lockout_message %}disabled{% endif %}>Sign in <span aria-hidden="true">→</span></button>
           </form>
         {% endif %}
 

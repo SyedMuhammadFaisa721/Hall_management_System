@@ -298,6 +298,31 @@ class payment(models.Model):
      def __str__(self):
           return self.payment_id   
 
+class IpLoginLockout(models.Model):
+    BLOCK_STAGE_CHOICES = [
+        (0, 'Initial attempts'),
+        (1, '30-minute block'),
+        (2, '1-day block'),
+        (3, 'Permanent block'),
+    ]
+
+    ip_address = models.GenericIPAddressField(primary_key=True)
+    failed_attempts = models.PositiveSmallIntegerField(default=0)
+    block_stage = models.PositiveSmallIntegerField(
+        choices=BLOCK_STAGE_CHOICES,
+        default=0,
+    )
+    blocked_until = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-updated_at']
+        verbose_name = 'IP login lockout'
+        verbose_name_plural = 'IP login lockouts'
+
+    def __str__(self):
+        return f'{self.ip_address} ({self.get_block_stage_display()})'
+
 
 
 # Create your models here.

@@ -186,7 +186,7 @@
 						</td>
 					</tr>
 					{% empty %}
-					<tr>
+					<tr class="payments-empty-row">
 						<td class="payment-empty-state" colspan="11">
 							<strong>No payments recorded yet</strong>
 							<span>Payments will appear here once they have been added.</span>
@@ -239,7 +239,7 @@
 </section>
 {% endblock %}
 {% block page_scripts %}{{ block.super }}
-<link rel="stylesheet" href="{% static 'css/addpaymentform.css' %}?v=4">
+<link rel="stylesheet" href="{% static 'css/addpaymentform.css' %}?v=5">
 <script>
 	document.addEventListener('DOMContentLoaded', function () {
 		document.querySelectorAll('.payment-alert.success').forEach(function (alert) {

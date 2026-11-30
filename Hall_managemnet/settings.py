@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 
+import os
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -23,7 +24,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = 'django-insecure-ejk)!lv50_ge&4-i@5e)+q$jt5+y_1wvwb#gd^h@gq)@ert($!'
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = False
+DEBUG = os.environ.get('DJANGO_DEBUG', 'false').lower() == 'true'
 
 ALLOWED_HOSTS = [
     'hallmanagementsystem.pythonanywhere.com',
@@ -65,6 +66,10 @@ AUTHENTICATION_BACKENDS = [
     "django.contrib.auth.backends.ModelBackend",
 ]
 AXES_LOCKOUT_TEMPLATE = "login.html"
+AXES_LOCK_OUT_AT_FAILURE = False
+AXES_ENABLED = not (
+    DEBUG and os.environ.get('HALLMASTER_DISABLE_AXES', '').lower() == 'true'
+)
 
 ROOT_URLCONF = 'Hall_managemnet.urls'
 handler403 = 'Hall_managemnet.urls.handler403'

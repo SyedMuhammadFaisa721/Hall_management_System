@@ -4,7 +4,7 @@
 {% load static %}
 {% block page_scripts %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'css/bookings.css' %}?v=4">
+<link rel="stylesheet" href="{% static 'css/bookings.css' %}?v=6">
 <script defer src="{% static 'javascript/dashboard.js' %}?v=1"></script>
 {% endblock %}
 
@@ -287,7 +287,7 @@
                 <a class="section-link" href="/payments/">All payments</a>
             </div>
             <div class="panel table-scroll">
-                <table class="data-table">
+                <table class="data-table dashboard-transactions-table">
                     <thead>
                         <tr>
                             <th>CUSTOMER</th>
@@ -299,13 +299,13 @@
                     <tbody>
                         {% for dashboard_booking in dashboard_booking_list %}
                         <tr>
-                            <td>
+                            <td data-label="Customer">
                                 <span class="cell-primary">{{ dashboard_booking.customer_name }}</span>
                                 <span class="cell-sub">{{ dashboard_booking.booking_id }}</span>
                             </td>
-                            <td>{{ dashboard_booking.event_date }}</td>
-                            <td class="cell-primary">Rs {{ dashboard_booking.hall_price }}</td>
-                            <td><span class="status {{ dashboard_booking.payment_status|lower }}">{% if dashboard_booking.payment_status|lower == 'confrimed' %}Confirmed{% else %}{{ dashboard_booking.payment_status|title }}{% endif %}</span></td>
+                            <td data-label="Payment date">{{ dashboard_booking.event_date }}</td>
+                            <td class="cell-primary" data-label="Amount">Rs {{ dashboard_booking.hall_price }}</td>
+                            <td data-label="Payment status"><span class="status {{ dashboard_booking.payment_status|lower }}">{% if dashboard_booking.payment_status|lower == 'confrimed' %}Confirmed{% else %}{{ dashboard_booking.payment_status|title }}{% endif %}</span></td>
                         </tr>
                         {% endfor %}
                     </tbody>

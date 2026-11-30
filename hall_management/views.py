@@ -8,7 +8,14 @@ from html import unescape
 from smtplib import SMTPException
 
 from django.conf import settings
-from axes.helpers import get_failure_limit
+from axes.conf import settings as axes_settings
+from axes.helpers import (
+    get_client_parameters,
+    get_client_ip_address,
+    get_cool_off,
+    get_failure_limit,
+)
+from axes.models import AccessAttempt
 from django.shortcuts import get_object_or_404, render , redirect
 from django.contrib.auth import login, logout
 from django.contrib.auth import get_user_model
@@ -42,6 +49,7 @@ from .models import (
     expense,
     Inventory,
     InventoryCategory,
+    IpLoginLockout,
     payment,
 )
 from .permissions import can_delete_records
@@ -570,22 +578,24 @@ def build_booking_status_donut(total_count, status_counts):
 
 def log_in(request):
     remaining_attempts = None
+    ip_address = get_client_ip_address(request)
+    lockout = _get_active_ip_login_lockout(ip_address)
+    if lockout:
+        return _render_ip_login_lockout(request, lockout)
 
     if request.method == "POST":
         form = loginform( request = request, data=request.POST)
         if form.is_valid():
             user = form.get_user()
+            if ip_address:
+                IpLoginLockout.objects.filter(ip_address=ip_address).delete()
             login(request , user)
             return redirect("dashboard")
-        if form.non_field_errors() and hasattr(request, "axes_failures_since_start"):
-            failure_limit = get_failure_limit(
-                request,
-                {'username': form.cleaned_data.get('username')},
-            )
-            remaining_attempts = max(
-                0,
-                failure_limit - request.axes_failures_since_start,
-            )
+        if form.non_field_errors() and ip_address:
+            lockout, failed_attempts = _record_ip_login_failure(ip_address)
+            if lockout:
+                return _render_ip_login_lockout(request, lockout)
+            remaining_attempts = max(0, 3 - failed_attempts)
     else:
         form = loginform(request = request)
     return render(
@@ -593,6 +603,76 @@ def log_in(request):
         'login.html',
         {'form': form, 'remaining_attempts': remaining_attempts},
     )
+
+
+def _get_active_ip_login_lockout(ip_address):
+    if not ip_address:
+        return None
+
+    record = IpLoginLockout.objects.filter(ip_address=ip_address).first()
+    if not record:
+        return None
+    if record.block_stage == 3:
+        return record
+    if record.blocked_until and record.blocked_until > timezone.now():
+        return record
+    return None
+
+
+def _record_ip_login_failure(ip_address):
+    now = timezone.now()
+    with transaction.atomic():
+        record, _ = IpLoginLockout.objects.select_for_update().get_or_create(
+            ip_address=ip_address,
+        )
+
+        if record.block_stage == 3:
+            return record, record.failed_attempts
+        if record.blocked_until and record.blocked_until > now:
+            return record, record.failed_attempts
+
+        if record.block_stage == 1:
+            record.block_stage = 2
+            record.blocked_until = now + timedelta(days=1)
+            record.failed_attempts = 0
+        elif record.block_stage == 2:
+            record.block_stage = 3
+            record.blocked_until = None
+            record.failed_attempts = 0
+        else:
+            record.failed_attempts += 1
+            if record.failed_attempts >= 3:
+                record.block_stage = 1
+                record.blocked_until = now + timedelta(minutes=30)
+                record.failed_attempts = 0
+
+        record.save()
+    return (record if record.block_stage in (1, 2, 3) else None), record.failed_attempts
+
+
+def _render_ip_login_lockout(request, lockout):
+    if lockout.block_stage == 3:
+        message = 'Your IP address has been permanently blocked from signing in.'
+    elif lockout.block_stage == 2:
+        message = 'Your IP address is blocked for 1 day due to repeated incorrect passwords.'
+    else:
+        message = 'Too many incorrect password attempts. Your IP address is blocked for 30 minutes.'
+
+    return render(
+        request,
+        'login.html',
+        {
+            'form': loginform(request=request),
+            'ip_lockout_message': message,
+            'ip_lockout_until': (
+                lockout.blocked_until.isoformat()
+                if lockout.blocked_until
+                else None
+            ),
+        },
+        status=403,
+    )
+
 
 @require_POST
 def log_out(request):
@@ -2729,6 +2809,51 @@ def can_manage_users(user):
     return user.is_staff or user.has_perm('auth.add_user')
 
 
+def _get_axes_lockout_groups(request):
+    if not axes_settings.AXES_ENABLED or not axes_settings.AXES_LOCK_OUT_AT_FAILURE:
+        return {}
+
+    attempts = AccessAttempt.objects.only(
+        'username',
+        'ip_address',
+        'user_agent',
+        'failures_since_start',
+        'attempt_time',
+    )
+    cool_off = get_cool_off(request)
+    if cool_off is not None:
+        attempts = attempts.filter(
+            attempt_time__gte=timezone.now() - cool_off,
+        )
+
+    groups = {}
+    for attempt in attempts.iterator():
+        parameter_groups = get_client_parameters(
+            attempt.username,
+            attempt.ip_address,
+            attempt.user_agent,
+            attempt,
+        )
+        for filters in parameter_groups:
+            group_key = tuple(sorted(filters.items()))
+            group = groups.setdefault(
+                group_key,
+                {'filters': filters, 'failures': 0, 'usernames': set()},
+            )
+            group['failures'] += attempt.failures_since_start
+            if attempt.username:
+                group['usernames'].add(attempt.username)
+
+    locked_groups = {}
+    for group in groups.values():
+        for username in group['usernames']:
+            failure_limit = get_failure_limit(request, {'username': username})
+            if group['failures'] >= failure_limit:
+                locked_groups.setdefault(username, []).append(group['filters'])
+
+    return locked_groups
+
+
 @login_required(login_url='login')
 @require_POST
 def delete_record(request, record_type, record_id):
@@ -2762,6 +2887,7 @@ def users_page(request):
 
     user_model = get_user_model()
     accounts = user_model._default_manager.order_by('-date_joined', 'username')
+    axes_lockouts = _get_axes_lockout_groups(request)
     user_rows = []
 
     for account in accounts:
@@ -2774,6 +2900,7 @@ def users_page(request):
             'initials': initials,
             'role': role,
             'role_key': role.lower(),
+            'is_locked_out': account.get_username() in axes_lockouts,
         })
 
     return render(request, 'users.html', {
@@ -2785,6 +2912,11 @@ def users_page(request):
         'admin_users': sum(account['account'].is_superuser for account in user_rows),
         'can_add_user': can_manage_users(request.user),
         'can_delete_users': can_delete_records(request.user),
+        'axes_ip_lockout': any(
+            'ip_address' in filters
+            for groups in axes_lockouts.values()
+            for filters in groups
+        ),
     })
 
 
@@ -2803,6 +2935,34 @@ def delete_user(request, user_id):
 
     account.delete()
     messages.success(request, 'User deleted successfully.', extra_tags='record-delete')
+    return redirect('users')
+
+
+@login_required(login_url='login')
+@require_POST
+def unlock_user(request, user_id):
+    if not can_delete_records(request.user):
+        raise PermissionDenied(
+            "You do not have permission to unlock users. Only Hall Owner can access this action."
+        )
+
+    account = get_object_or_404(get_user_model(), pk=user_id)
+    lockout_groups = _get_axes_lockout_groups(request).get(
+        account.get_username(),
+        [],
+    )
+    if not lockout_groups:
+        messages.info(request, 'No active Axes lockout was found for this user.')
+        return redirect('users')
+
+    with transaction.atomic():
+        for filters in lockout_groups:
+            AccessAttempt.objects.filter(**filters).delete()
+
+    messages.success(
+        request,
+        f"Unlocked {account.get_username()} and cleared the active Axes lockout group.",
+    )
     return redirect('users')
 
 

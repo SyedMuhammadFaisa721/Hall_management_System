@@ -11,7 +11,7 @@ from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 class loginform(AuthenticationForm):
         error_messages = {
             **AuthenticationForm.error_messages,
-            'invalid_login': 'Wrong username or password.',
+            'invalid_login': 'Your username or password is incorrect.',
         }
 
         def __init__(self, *args, **kwargs):

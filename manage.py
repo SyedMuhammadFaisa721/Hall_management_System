@@ -4,8 +4,24 @@ import os
 import sys
 
 
+def _is_local_runserver_command(argv):
+    if len(argv) < 2 or argv[1] != 'runserver':
+        return False
+
+    address = next((arg for arg in argv[2:] if not arg.startswith('-')), None)
+    if address is None or address.isdigit():
+        return True
+
+    host = address.rsplit(':', 1)[0] if address.count(':') == 1 else address
+    return host.lower() in {'localhost', '127.0.0.1', '::1', '[::1]'}
+
+
 def main():
     """Run administrative tasks."""
+    if _is_local_runserver_command(sys.argv):
+        os.environ['DJANGO_DEBUG'] = 'true'
+        os.environ['HALLMASTER_DISABLE_AXES'] = 'true'
+
     os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'Hall_managemnet.settings')
     try:
         from django.core.management import execute_from_command_line

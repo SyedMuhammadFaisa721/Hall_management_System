@@ -413,3 +413,103 @@ button.booking-action {
         content: none;
     }
 }
+
+@media (max-width: 700px) {
+    #booking-list .data-table tbody tr:not(.bookings-empty),
+    #today_booking-list .today-bookings-table tbody tr:not(.today-bookings-empty) {
+        background: var(--surface);
+    }
+
+    #booking-list .data-table td,
+    #today_booking-list .today-bookings-table td {
+        border-color: var(--border);
+    }
+
+    #booking-list .data-table td::before,
+    #today_booking-list .today-bookings-table td::before {
+        color: var(--muted);
+    }
+
+    #booking-list .data-table td:nth-child(1),
+    #booking-list .data-table td:nth-child(8),
+    #today_booking-list .today-bookings-table td:nth-child(1),
+    #today_booking-list .today-bookings-table td:nth-child(8) {
+        color: var(--gold);
+    }
+
+    #booking-list .data-table td:nth-child(1),
+    #booking-list .data-table td:nth-child(2),
+    #today_booking-list .today-bookings-table td:nth-child(1),
+    #today_booking-list .today-bookings-table td:nth-child(2) {
+        background: var(--surface-raised);
+    }
+
+    #booking-list .data-table .bookings-empty,
+    #booking-list .data-table .bookings-empty td,
+    #today_booking-list .today-bookings-table .today-bookings-empty {
+        background: var(--surface-raised);
+    }
+
+    .dashboard-transactions-table {
+        display: block;
+        width: 100%;
+    }
+
+    .dashboard-transactions-table thead {
+        display: none;
+    }
+
+    .dashboard-transactions-table tbody {
+        display: grid;
+        gap: 10px;
+        padding: 10px;
+    }
+
+    .dashboard-transactions-table tbody tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        overflow: hidden;
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        background: var(--surface);
+    }
+
+    .dashboard-transactions-table td {
+        display: flex;
+        min-width: 0;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 5px;
+        padding: 10px 11px;
+        border-top: 1px solid var(--border);
+        font-size: 11px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .dashboard-transactions-table td::before {
+        color: var(--muted);
+        content: attr(data-label);
+        font-size: 8px;
+        font-weight: 600;
+        letter-spacing: .55px;
+        text-transform: uppercase;
+    }
+
+    .dashboard-transactions-table td:first-child,
+    .dashboard-transactions-table td:last-child {
+        grid-column: 1 / -1;
+    }
+
+    .dashboard-transactions-table td:first-child {
+        border-top: 0;
+    }
+
+    .dashboard-transactions-table .cell-primary {
+        color: var(--text);
+    }
+
+    .dashboard-transactions-table .cell-sub {
+        color: var(--muted);
+    }
+}

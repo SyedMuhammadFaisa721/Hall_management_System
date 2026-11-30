@@ -9,16 +9,20 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core import mail
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.test import override_settings
 from django.urls import reverse
+from django.utils import timezone
 from pypdf import PdfReader
 from urllib.parse import urlparse
+from axes.models import AccessAttempt
 
+from manage import _is_local_runserver_command
 from .models import (
     BookingChangeHistory,
     HallMasterWorkspaceSettings,
     Hall_portion,
+    IpLoginLockout,
     Inventory,
     InventoryCategory,
     expense,
@@ -29,12 +33,30 @@ from .models import (
 from .views import _build_invoice, _build_invoice_pdf
 
 
+class LocalRunserverConfigurationTests(SimpleTestCase):
+    def test_only_loopback_runserver_commands_enable_local_mode(self):
+        self.assertTrue(_is_local_runserver_command(['manage.py', 'runserver']))
+        self.assertTrue(
+            _is_local_runserver_command(['manage.py', 'runserver', '127.0.0.1:8000'])
+        )
+        self.assertFalse(
+            _is_local_runserver_command(['manage.py', 'runserver', '0.0.0.0:8000'])
+        )
+        self.assertFalse(_is_local_runserver_command(['manage.py', 'migrate']))
+
+
 class LoginAttemptFeedbackTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(
             username='login-feedback-user',
             password='correct-password',
         )
+
+    def test_login_page_explains_ip_lockout_policy(self):
+        response = self.client.get(reverse('login'))
+
+        self.assertContains(response, 'After 3 incorrect passwords')
+        self.assertContains(response, 'Your account itself is not blocked.')
 
     def test_invalid_credentials_show_generic_error_and_remaining_attempts(self):
         response = self.client.post(
@@ -43,8 +65,13 @@ class LoginAttemptFeedbackTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Wrong username or password.')
+        self.assertContains(response, 'Your username or password is incorrect.')
         self.assertContains(response, '2 login attempts remaining.')
+        response_html = response.content.decode()
+        self.assertLess(
+            response_html.index('Your username or password is incorrect.'),
+            response_html.index('User Name'),
+        )
 
         response = self.client.post(
             reverse('login'),
@@ -58,21 +85,151 @@ class LoginAttemptFeedbackTests(TestCase):
             {'username': 'unknown-login-user', 'password': 'wrong-password'},
         )
 
-        self.assertContains(response, 'Wrong username or password.')
+        self.assertContains(response, 'Your username or password is incorrect.')
         self.assertContains(response, '2 login attempts remaining.')
 
-    def test_axes_lockout_shows_zero_attempts_remaining(self):
-        for _ in range(settings.AXES_FAILURE_LIMIT):
+    def test_three_incorrect_passwords_block_the_ip_for_thirty_minutes(self):
+        for _ in range(3):
             response = self.client.post(
                 reverse('login'),
                 {'username': self.user.username, 'password': 'wrong-password'},
             )
 
-        self.assertEqual(response.status_code, settings.AXES_HTTP_RESPONSE_CODE)
+        self.assertEqual(response.status_code, 403)
         self.assertContains(
             response,
-            '0 login attempts remaining.',
-            status_code=settings.AXES_HTTP_RESPONSE_CODE,
+            'Your IP address is blocked for 30 minutes.',
+            status_code=403,
+        )
+        self.assertNotContains(
+            response,
+            'Your username or password is incorrect.',
+            status_code=403,
+        )
+        self.assertContains(response, 'id="ip-lockout-countdown"', status_code=403)
+
+        lockout = IpLoginLockout.objects.get(ip_address='127.0.0.1')
+        self.assertEqual(lockout.block_stage, 1)
+        self.assertGreater(
+            lockout.blocked_until,
+            timezone.now() + timedelta(minutes=29),
+        )
+
+    def test_expired_blocks_escalate_to_one_day_then_permanent(self):
+        for _ in range(3):
+            self.client.post(
+                reverse('login'),
+                {'username': self.user.username, 'password': 'wrong-password'},
+            )
+
+        lockout = IpLoginLockout.objects.get(ip_address='127.0.0.1')
+        lockout.blocked_until = timezone.now() - timedelta(seconds=1)
+        lockout.save(update_fields=['blocked_until'])
+
+        response = self.client.post(
+            reverse('login'),
+            {'username': self.user.username, 'password': 'wrong-password'},
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertContains(
+            response,
+            'Your IP address is blocked for 1 day due',
+            status_code=403,
+        )
+
+        lockout.refresh_from_db()
+        self.assertEqual(lockout.block_stage, 2)
+        self.assertGreater(
+            lockout.blocked_until,
+            timezone.now() + timedelta(hours=23),
+        )
+
+        lockout.blocked_until = timezone.now() - timedelta(seconds=1)
+        lockout.save(update_fields=['blocked_until'])
+        response = self.client.post(
+            reverse('login'),
+            {'username': self.user.username, 'password': 'wrong-password'},
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertContains(response, 'permanently blocked', status_code=403)
+
+        lockout.refresh_from_db()
+        self.assertEqual(lockout.block_stage, 3)
+        self.assertIsNone(lockout.blocked_until)
+
+    def test_ip_block_does_not_block_the_account_from_another_ip(self):
+        for _ in range(3):
+            self.client.post(
+                reverse('login'),
+                {'username': self.user.username, 'password': 'wrong-password'},
+            )
+
+        response = self.client.post(
+            reverse('login'),
+            {
+                'username': self.user.username,
+                'password': 'correct-password',
+            },
+            REMOTE_ADDR='192.0.2.44',
+        )
+
+        self.assertRedirects(
+            response,
+            reverse('dashboard'),
+            fetch_redirect_response=False,
+        )
+
+    def test_correct_login_after_one_day_block_resets_the_ip_cycle(self):
+        IpLoginLockout.objects.create(
+            ip_address='127.0.0.1',
+            block_stage=2,
+            blocked_until=timezone.now() - timedelta(seconds=1),
+        )
+
+        response = self.client.post(
+            reverse('login'),
+            {'username': self.user.username, 'password': 'correct-password'},
+        )
+
+        self.assertRedirects(
+            response,
+            reverse('dashboard'),
+            fetch_redirect_response=False,
+        )
+        self.assertFalse(
+            IpLoginLockout.objects.filter(ip_address='127.0.0.1').exists(),
+        )
+
+        self.client.logout()
+        for _ in range(3):
+            response = self.client.post(
+                reverse('login'),
+                {'username': self.user.username, 'password': 'wrong-password'},
+            )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(
+            IpLoginLockout.objects.get(ip_address='127.0.0.1').block_stage,
+            1,
+        )
+
+    def test_locked_ip_cannot_sign_in_even_with_the_correct_password(self):
+        for _ in range(3):
+            self.client.post(
+                reverse('login'),
+                {'username': self.user.username, 'password': 'wrong-password'},
+            )
+
+        response = self.client.post(
+            reverse('login'),
+            {'username': self.user.username, 'password': 'correct-password'},
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertContains(
+            response,
+            'Your IP address is blocked for 30 minutes.',
+            status_code=403,
         )
 
     def test_valid_credentials_still_sign_in(self):
@@ -1959,6 +2116,100 @@ class UserDeletionTests(TestCase):
 
         self.assertEqual(response.status_code, 405)
         self.assertTrue(self.user_model.objects.filter(pk=self.target.pk).exists())
+
+
+@override_settings(
+    AXES_ENABLED=True,
+    AXES_LOCK_OUT_AT_FAILURE=True,
+    AXES_FAILURE_LIMIT=3,
+    AXES_LOCKOUT_PARAMETERS=['ip_address'],
+    AXES_COOLOFF_TIME=None,
+)
+class AxesUserUnlockTests(TestCase):
+    def setUp(self):
+        self.user_model = get_user_model()
+        self.admin = self.user_model.objects.create_superuser(
+            username='superuser-axes-unlock-test',
+            email='superuser-axes-unlock@example.com',
+            password='test-password',
+        )
+        self.target = self.user_model.objects.create_user(
+            username='target-axes-unlock-test',
+            password='test-password',
+        )
+        self.client.force_login(self.admin)
+        self.ip_address = '127.0.0.1'
+
+    def create_attempt(self, username, failures=3):
+        return AccessAttempt.objects.create(
+            username=username,
+            ip_address=self.ip_address,
+            user_agent='axes-unlock-test',
+            http_accept='*/*',
+            path_info='/login/',
+            get_data='',
+            post_data='',
+            failures_since_start=failures,
+        )
+
+    def test_users_page_shows_unlock_for_accounts_on_locked_ip(self):
+        self.create_attempt(self.target.username)
+
+        response = self.client.get(reverse('users'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            f'action="{reverse("unlock_user", args=[self.target.pk])}"',
+        )
+        self.assertContains(response, 'Axes locks by IP address here.')
+
+    def test_unlock_clears_the_active_lockout_group(self):
+        self.create_attempt(self.target.username)
+        self.create_attempt('another-account-on-same-ip', failures=1)
+
+        response = self.client.post(
+            reverse('unlock_user', args=[self.target.pk]),
+        )
+
+        self.assertRedirects(response, reverse('users'), fetch_redirect_response=False)
+        self.assertFalse(
+            AccessAttempt.objects.filter(ip_address=self.ip_address).exists(),
+        )
+
+        login_response = self.client.post(
+            reverse('login'),
+            {'username': self.target.username, 'password': 'wrong-password'},
+        )
+
+        self.assertContains(login_response, '2 login attempts remaining.')
+
+    def test_regular_user_cannot_unlock_accounts(self):
+        self.create_attempt(self.target.username)
+        regular_user = self.user_model.objects.create_user(
+            username='regular-axes-unlock-test',
+            password='test-password',
+        )
+        self.client.force_login(regular_user)
+
+        response = self.client.post(
+            reverse('unlock_user', args=[self.target.pk]),
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(
+            AccessAttempt.objects.filter(ip_address=self.ip_address).exists(),
+        )
+
+    def test_unlock_endpoint_rejects_get_requests(self):
+        self.create_attempt(self.target.username)
+
+        response = self.client.get(reverse('unlock_user', args=[self.target.pk]))
+
+        self.assertEqual(response.status_code, 405)
+        self.assertTrue(
+            AccessAttempt.objects.filter(ip_address=self.ip_address).exists(),
+        )
 
 
 class InvoiceTemplateTests(TestCase):

@@ -221,7 +221,7 @@ button.payment-action { font: inherit; cursor: pointer; }
     overflow: hidden;
     border: 1px solid var(--border);
     border-radius: 9px;
-    background: linear-gradient(145deg, #12171b, #0c1013);
+    background: var(--surface);
   }
 
   #payment-ledger .payments-ledger .data-table td {
@@ -231,14 +231,14 @@ button.payment-action { font: inherit; cursor: pointer; }
     align-items: flex-start;
     gap: 5px;
     padding: 10px 11px;
-    border-top: 1px solid rgba(255,255,255,.045);
+    border-top: 1px solid var(--border);
     font-size: 11px;
     white-space: normal;
     overflow-wrap: anywhere;
   }
 
   #payment-ledger .payments-ledger .data-table td::before {
-    color: var(--quiet);
+    color: var(--muted);
     content: attr(data-label);
     font-size: 8px;
     font-weight: 600;
@@ -256,11 +256,11 @@ button.payment-action { font: inherit; cursor: pointer; }
 
   #payment-ledger .payments-ledger .data-table td:nth-child(1) {
     border-top: 0;
-    color: var(--gold-light);
+    color: var(--gold);
   }
 
   #payment-ledger .payments-ledger .data-table td:nth-child(3) {
-    border-bottom: 1px solid rgba(255,255,255,.055);
+    border-bottom: 1px solid var(--border);
     color: var(--text);
     font-size: 13px;
   }
@@ -291,10 +291,12 @@ button.payment-action { font: inherit; cursor: pointer; }
 
   #payment-ledger .payments-ledger .data-table tbody .payments-empty-row {
     display: block;
+    grid-column: 1 / -1;
   }
 
   #payment-ledger .payments-ledger .payment-empty-state {
     display: block;
+    grid-column: 1 / -1;
     padding: 24px 12px !important;
     border: 0;
     text-align: center;

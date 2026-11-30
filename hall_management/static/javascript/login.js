@@ -1,6 +1,48 @@
 (() => {
   'use strict';
 
+  const errorMessage = document.querySelector('.login-form .login-error-message');
+  if (errorMessage) {
+    window.setTimeout(() => {
+      errorMessage.classList.remove('visible');
+      errorMessage.setAttribute('aria-hidden', 'true');
+    }, 5000);
+  }
+
+  const countdown = document.getElementById('ip-lockout-countdown');
+  if (countdown) {
+    const form = document.getElementById('login-form');
+    const submitButton = form && form.querySelector('[type="submit"]');
+    const message = form && form.querySelector('.ip-lockout-message');
+    const deadline = Date.parse(countdown.dataset.until);
+
+    if (Number.isFinite(deadline) && submitButton && message) {
+      let countdownTimer = null;
+      const updateCountdown = () => {
+        const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+        if (remaining === 0) {
+          countdown.parentElement.textContent = 'Lockout ended. You can try signing in again.';
+          message.textContent = 'The IP lockout period has ended. You can try signing in again.';
+          submitButton.disabled = false;
+          if (countdownTimer !== null) window.clearInterval(countdownTimer);
+          return;
+        }
+
+        const hours = Math.floor(remaining / 3600);
+        const minutes = Math.floor((remaining % 3600) / 60);
+        const seconds = remaining % 60;
+        countdown.textContent = [hours, minutes, seconds]
+          .map((value) => String(value).padStart(2, '0'))
+          .join(':');
+      };
+
+      updateCountdown();
+      if (Date.now() < deadline) {
+        countdownTimer = window.setInterval(updateCountdown, 1000);
+      }
+    }
+  }
+
   const password = document.getElementById('id_password');
   const toggle = document.querySelector('[data-password-toggle]');
 

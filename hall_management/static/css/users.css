@@ -77,6 +77,7 @@
 .directory-live { display: inline-flex; align-items: center; gap: 7px; padding-bottom: 3px; color: #8b948d; font-size: 8px; font-weight: 700; letter-spacing: 1px; }
 .directory-live i { width: 5px; height: 5px; }
 .directory-panel { overflow: hidden; border: 1px solid var(--user-line); border-radius: 8px; background: rgba(16,20,18,.82); }
+.axes-lockout-note { margin: 0; padding: 9px 14px; border-bottom: 1px solid var(--user-line); background: rgba(223,154,131,.06); color: #dfaa96; font-size: 9px; line-height: 1.5; }
 .directory-toolbar { display: flex; min-height: 61px; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 13px; border-bottom: 1px solid var(--user-line); }
 .users-search { position: relative; display: block; width: min(310px,100%); }
 .users-search svg { position: absolute; top: 50%; left: 11px; width: 15px; height: 15px; transform: translateY(-50%); color: #7c847e; pointer-events: none; }
@@ -90,6 +91,10 @@
 .users-table { width: 100%; border-collapse: collapse; text-align: left; }
 .users-table th { height: 39px; padding: 0 15px; background: rgba(255,255,255,.018); color: #737c76; font-size: 8px; font-weight: 700; letter-spacing: .8px; white-space: nowrap; }
 .users-table td { height: 63px; padding: 9px 15px; border-top: 1px solid rgba(255,255,255,.055); color: var(--user-muted); font-size: 10px; white-space: nowrap; }
+.user-actions { display: flex; align-items: center; gap: 7px; }
+.user-unlock-form { display: inline-flex; margin: 0; }
+.user-unlock-button { min-height: 29px; padding: 0 9px; border: 1px solid rgba(85,197,138,.25); border-radius: 5px; background: rgba(85,197,138,.08); color: #87d5a5; font: inherit; font-size: 9px; font-weight: 700; cursor: pointer; }
+.user-unlock-button:hover, .user-unlock-button:focus-visible { border-color: rgba(85,197,138,.55); background: rgba(85,197,138,.15); }
 .users-table tbody tr.user-row { transition: background 160ms ease; }
 .users-table tbody tr.user-row:hover { background: rgba(255,255,255,.025); }
 .user-identity { display: flex; min-width: 170px; align-items: center; gap: 10px; }
@@ -153,6 +158,7 @@
   .users-table td[data-label="ACCESS"] { grid-column: 1; }
   .users-table td[data-label="LAST SIGN IN"], .users-table td[data-label="DATE ADDED"] { grid-column: 1; justify-content: flex-start; }
   .users-table td[data-label="STATUS"] { grid-column: 2; grid-row: 2; justify-self: end; }
+  .users-table td[data-label="ACTIONS"] { grid-column: 1 / -1; justify-content: flex-start; }
   .users-table td[data-label="LAST SIGN IN"]::before, .users-table td[data-label="DATE ADDED"]::before { color: #757e77; content: attr(data-label) ":"; font-size: 8px; }
   .users-table td[data-label="ACCESS"]::before { color: #757e77; content: "ACCESS:"; font-size: 8px; }
   .user-identity { min-width: 0; }
