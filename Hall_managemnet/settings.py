@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 
 import os
+from datetime import timedelta
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -66,7 +67,12 @@ AUTHENTICATION_BACKENDS = [
     "django.contrib.auth.backends.ModelBackend",
 ]
 AXES_LOCKOUT_TEMPLATE = "login.html"
-AXES_LOCK_OUT_AT_FAILURE = False
+AXES_LOCK_OUT_AT_FAILURE = True
+AXES_FAILURE_LIMIT = 3
+AXES_COOLOFF_TIME = timedelta(minutes=30)
+AXES_LOCKOUT_PARAMETERS = ['ip_address']
+AXES_HANDLER = 'axes.handlers.database.AxesDatabaseHandler'
+AXES_RESET_ON_SUCCESS = True
 AXES_ENABLED = not (
     DEBUG and os.environ.get('HALLMASTER_DISABLE_AXES', '').lower() == 'true'
 )

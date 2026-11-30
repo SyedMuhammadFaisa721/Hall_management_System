@@ -2928,6 +2928,11 @@ def _get_axes_lockout_groups(request):
     if not axes_settings.AXES_ENABLED or not axes_settings.AXES_LOCK_OUT_AT_FAILURE:
         return {}
 
+    active_custom_ips = set(
+        IpLoginLockout.objects.filter(
+            Q(block_stage=3) | Q(blocked_until__gt=timezone.now()),
+        ).values_list('ip_address', flat=True)
+    )
     attempts = AccessAttempt.objects.only(
         'username',
         'ip_address',
@@ -2938,7 +2943,8 @@ def _get_axes_lockout_groups(request):
     cool_off = get_cool_off(request)
     if cool_off is not None:
         attempts = attempts.filter(
-            attempt_time__gte=timezone.now() - cool_off,
+            Q(attempt_time__gte=timezone.now() - cool_off)
+            | Q(ip_address__in=active_custom_ips),
         )
 
     groups = {}
@@ -2963,7 +2969,10 @@ def _get_axes_lockout_groups(request):
     for group in groups.values():
         for username in group['usernames']:
             failure_limit = get_failure_limit(request, {'username': username})
-            if group['failures'] >= failure_limit:
+            custom_ip_is_locked = (
+                group['filters'].get('ip_address') in active_custom_ips
+            )
+            if group['failures'] >= failure_limit or custom_ip_is_locked:
                 locked_groups.setdefault(username, []).append(group['filters'])
 
     return locked_groups
@@ -3073,6 +3082,10 @@ def unlock_user(request, user_id):
     with transaction.atomic():
         for filters in lockout_groups:
             AccessAttempt.objects.filter(**filters).delete()
+            if filters.get('ip_address'):
+                IpLoginLockout.objects.filter(
+                    ip_address=filters['ip_address'],
+                ).delete()
 
     messages.success(
         request,
