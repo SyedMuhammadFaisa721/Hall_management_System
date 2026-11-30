@@ -14,6 +14,9 @@ import os
 from datetime import timedelta
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+from django.core.management.utils import get_random_secret_key
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -21,19 +24,65 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-ejk)!lv50_ge&4-i@5e)+q$jt5+y_1wvwb#gd^h@gq)@ert($!'
+def _env_bool(name, default=False):
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    normalized = value.strip().lower()
+    if normalized in {'1', 'true', 'yes', 'on'}:
+        return True
+    if normalized in {'0', 'false', 'no', 'off'}:
+        return False
+    raise ImproperlyConfigured(f'{name} must be a true/false value.')
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get('DJANGO_DEBUG', 'false').lower() == 'true'
 
-ALLOWED_HOSTS = [
-    'hallmanagementsystem.pythonanywhere.com',
-    '127.0.0.1',
-    ]
-CSRF_TRUSTED_ORIGINS = [
-    'https://hallmanagementsystem.pythonanywhere.com',
-]
+def _env_list(name, default=()):
+    value = os.environ.get(name)
+    if value is None:
+        return list(default)
+    return [item.strip() for item in value.split(',') if item.strip()]
+
+
+# Production secrets must be supplied by the hosting environment. Local
+# runserver gets a process-local key when no development key is configured.
+DEBUG = _env_bool('DJANGO_DEBUG', False)
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY')
+if not SECRET_KEY:
+    if DEBUG:
+        SECRET_KEY = get_random_secret_key()
+    else:
+        raise ImproperlyConfigured(
+            'Set DJANGO_SECRET_KEY to a long, random value in production.'
+        )
+
+DEFAULT_PRODUCTION_HOST = 'hallmanagementsystem.pythonanywhere.com'
+ALLOWED_HOSTS = _env_list(
+    'DJANGO_ALLOWED_HOSTS',
+    (
+        [DEFAULT_PRODUCTION_HOST, '127.0.0.1', 'localhost']
+        if DEBUG else [DEFAULT_PRODUCTION_HOST]
+    ),
+)
+CSRF_TRUSTED_ORIGINS = _env_list(
+    'DJANGO_CSRF_TRUSTED_ORIGINS',
+    [f'https://{DEFAULT_PRODUCTION_HOST}'],
+)
+
+SECURE_SSL_REDIRECT = _env_bool('DJANGO_SECURE_SSL_REDIRECT', not DEBUG)
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = 'same-origin'
+SECURE_HSTS_SECONDS = int(os.environ.get(
+    'DJANGO_SECURE_HSTS_SECONDS', '31536000' if not DEBUG else '0',
+))
+SECURE_HSTS_INCLUDE_SUBDOMAINS = _env_bool(
+    'DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS', False,
+)
+SECURE_HSTS_PRELOAD = _env_bool('DJANGO_SECURE_HSTS_PRELOAD', False)
+if _env_bool('DJANGO_TRUST_X_FORWARDED_PROTO', False):
+    # Enable only when the trusted front proxy overwrites this header.
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 # Application definition
 
@@ -74,7 +123,7 @@ AXES_LOCKOUT_PARAMETERS = ['ip_address']
 AXES_HANDLER = 'axes.handlers.database.AxesDatabaseHandler'
 AXES_RESET_ON_SUCCESS = True
 AXES_ENABLED = not (
-    DEBUG and os.environ.get('HALLMASTER_DISABLE_AXES', '').lower() == 'true'
+    DEBUG and _env_bool('HALLMASTER_DISABLE_AXES', False)
 )
 
 ROOT_URLCONF = 'Hall_managemnet.urls'
@@ -105,7 +154,8 @@ WSGI_APPLICATION = 'Hall_managemnet.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'NAME': os.environ.get('DJANGO_SQLITE_PATH', str(BASE_DIR / 'db.sqlite3')),
+        'OPTIONS': {'timeout': int(os.environ.get('DJANGO_SQLITE_TIMEOUT', '30'))},
     }
 }
 
@@ -144,21 +194,38 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/6.0/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+
+# Keep email credentials in the host's environment, never in source control.
+EMAIL_HOST = os.environ.get('EMAIL_HOST', 'smtp.gmail.com')
+EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '587'))
+EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
+EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
+EMAIL_USE_TLS = _env_bool('EMAIL_USE_TLS', True)
+EMAIL_USE_SSL = _env_bool('EMAIL_USE_SSL', False)
+if EMAIL_USE_TLS and EMAIL_USE_SSL:
+    raise ImproperlyConfigured('EMAIL_USE_TLS and EMAIL_USE_SSL cannot both be enabled.')
+DEFAULT_FROM_EMAIL = os.environ.get(
+    'DEFAULT_FROM_EMAIL', EMAIL_HOST_USER or 'webmaster@localhost',
+)
+if not DEBUG and not (EMAIL_HOST_USER and EMAIL_HOST_PASSWORD):
+    raise ImproperlyConfigured(
+        'Set EMAIL_HOST_USER and EMAIL_HOST_PASSWORD in production to enable account and invoice emails.'
+    )
+
 MAILERS = {
     'default': {
         'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
-        'OPTIONS':{
-            "host":"smtp.gmail.com",
-            "port":587,
-            "username": "digitalvista721@gmail.com",
-            "password":"zqga stqw qzpg kynw",
-            "use_tls":True
-
-
+        'OPTIONS': {
+            'host': EMAIL_HOST,
+            'port': EMAIL_PORT,
+            'username': EMAIL_HOST_USER,
+            'password': EMAIL_HOST_PASSWORD,
+            'use_tls': EMAIL_USE_TLS,
+            'use_ssl': EMAIL_USE_SSL,
         }
     }
 }
