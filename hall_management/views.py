@@ -21,6 +21,7 @@ from django.contrib.auth import login, logout
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required, permission_required
 from django.contrib.auth import update_session_auth_hash
+from django.contrib.auth.forms import SetPasswordForm
 from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied
 from django.core import signing
@@ -603,6 +604,120 @@ def log_in(request):
         'login.html',
         {'form': form, 'remaining_attempts': remaining_attempts},
     )
+
+
+PASSWORD_RESET_SESSION_KEY = 'hallmaster_password_reset'
+PASSWORD_RESET_TTL = 120
+
+
+def _send_password_reset_otp(user, otp):
+    mailers = getattr(settings, 'MAILERS', None)
+    if not mailers or 'default' not in mailers:
+        raise ImproperlyConfigured('Configure MAILERS["default"] before sending email.')
+    mailer = mailers['default']
+    options = mailer.get('OPTIONS', {})
+    connection = get_connection(backend=mailer['BACKEND'], **options)
+    message = EmailMultiAlternatives(
+        subject='Your HallMaster password reset code',
+        body=f'Your password reset OTP is {otp}. It expires in 2 minutes. If you did not request this, ignore this email.',
+        from_email=options.get('username') or settings.DEFAULT_FROM_EMAIL,
+        to=[user.email],
+        connection=connection,
+    )
+    if message.send(fail_silently=False) != 1:
+        raise SMTPException('The password reset email did not send.')
+
+
+def forgot_password(request):
+    from django.contrib.auth.hashers import check_password, make_password
+
+    state = request.session.get(PASSWORD_RESET_SESSION_KEY, {})
+    now = int(timezone.now().timestamp())
+    expired = bool(state.get('expires_at') and state['expires_at'] <= now)
+    if expired:
+        state.pop('otp_hash', None)
+        state.pop('verified', None)
+        state.pop('expires_at', None)
+        request.session[PASSWORD_RESET_SESSION_KEY] = state
+
+    message = ''
+    stage = 'request'
+    if state.get('user_id') and state.get('otp_hash') and not expired:
+        stage = 'verify'
+    if state.get('verified'):
+        stage = 'reset'
+
+    if request.method == 'POST':
+        action = request.POST.get('action')
+        if action in ('send_otp', 'resend_otp'):
+            username = request.POST.get('username', '').strip()
+            email = request.POST.get('email', '').strip()
+            user_model = get_user_model()
+            user = user_model._default_manager.filter(
+                username__iexact=username, email__iexact=email,
+            ).first()
+            if not user or not user.email:
+                message = 'Your user name or email is invalid.'
+                stage = 'request'
+            elif action == 'resend_otp' and state.get('expires_at', 0) > now:
+                message = 'Please wait until the current OTP expires before requesting another.'
+                stage = 'verify'
+            else:
+                otp = f'{secrets.randbelow(1_000_000):06d}'
+                try:
+                    _send_password_reset_otp(user, otp)
+                except (SMTPException, ImproperlyConfigured, OSError):
+                    logger.exception('Could not send password reset OTP.')
+                    message = 'We could not send the OTP right now. Please try again.'
+                    stage = 'request'
+                else:
+                    state = {
+                        'user_id': user.pk,
+                        'username': user.username,
+                        'email': user.email,
+                        'otp_hash': make_password(otp),
+                        'expires_at': now + PASSWORD_RESET_TTL,
+                        'attempts': 0,
+                    }
+                    request.session[PASSWORD_RESET_SESSION_KEY] = state
+                    stage = 'verify'
+                    message = 'OTP sent to your email address.'
+        elif action == 'verify_otp' and stage == 'verify':
+            if state.get('attempts', 0) >= 5:
+                state.pop('otp_hash', None)
+                request.session[PASSWORD_RESET_SESSION_KEY] = state
+                stage = 'request'
+                message = 'Too many incorrect OTP attempts. Request a new OTP.'
+            elif check_password(request.POST.get('otp', '').strip(), state.get('otp_hash', '')):
+                state['verified'] = True
+                state.pop('otp_hash', None)
+                request.session[PASSWORD_RESET_SESSION_KEY] = state
+                stage = 'reset'
+                message = 'OTP verified. Choose a new password.'
+            else:
+                state['attempts'] = state.get('attempts', 0) + 1
+                request.session[PASSWORD_RESET_SESSION_KEY] = state
+                message = 'The OTP is invalid or expired.'
+                stage = 'verify'
+        elif action == 'reset_password' and stage == 'reset':
+            user = get_user_model()._default_manager.filter(pk=state.get('user_id')).first()
+            form = SetPasswordForm(user, request.POST) if user else None
+            if form and form.is_valid():
+                form.save()
+                request.session.pop(PASSWORD_RESET_SESSION_KEY, None)
+                return redirect('login')
+            stage = 'reset'
+            message = 'Please enter a valid password and confirm it.'
+
+    reset_user = get_user_model()._default_manager.filter(pk=state.get('user_id')).first() if stage == 'reset' else None
+    return render(request, 'forgot_password.html', {
+        'stage': stage,
+        'message': message,
+        'username': state.get('username', request.POST.get('username', '')),
+        'email': state.get('email', request.POST.get('email', '')),
+        'expires_at': state.get('expires_at', 0) if stage == 'verify' else 0,
+        'password_form': SetPasswordForm(reset_user) if reset_user else None,
+    })
 
 
 def _get_active_ip_login_lockout(ip_address):

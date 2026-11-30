@@ -17,7 +17,7 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path
 from django.shortcuts import render
-from hall_management.views import dashboard, log_in, log_out, tester, user_create, users_page, delete_user, unlock_user, delete_record, New_booking , Expense_form , New_staff , New_inventory , New_inventory_category , Inventory_view , booking_view , Availability_view , Availability_events , Customers_view, Packages_view,Payments_view, Payment_form, Invoices_view, invoice_detail, Reports_view, Booking_history_view, Expenses_view, Staff_view, complain_box_view, Settings_view, export_booking_data ,download_payments_records,expense_data_download,export_reports_csv, verify_manager_email ,editbookingform ,view_booking ,edit_expenseform , view_expenseform , edit_inventory , view_inventory, edit_staff, view_staff, booking_change_history
+from hall_management.views import dashboard, log_in, log_out, forgot_password, tester, user_create, users_page, delete_user, unlock_user, delete_record, New_booking , Expense_form , New_staff , New_inventory , New_inventory_category , Inventory_view , booking_view , Availability_view , Availability_events , Customers_view, Packages_view,Payments_view, Payment_form, Invoices_view, invoice_detail, Reports_view, Booking_history_view, Expenses_view, Staff_view, complain_box_view, Settings_view, export_booking_data ,download_payments_records,expense_data_download,export_reports_csv, verify_manager_email ,editbookingform ,view_booking ,edit_expenseform , view_expenseform , edit_inventory , view_inventory, edit_staff, view_staff, booking_change_history
 from complain_user_app.views import complaint_upload, user_complain_interface
 
 
@@ -31,6 +31,7 @@ def handler403(request, exception=None):
 urlpatterns = [
     path('admin/', admin.site.urls),
         path('login/', log_in, name='login'),
+        path('forgot-password/', forgot_password, name='forgot_password'),
         path('logout/', log_out, name='logout'),
         path('' , dashboard , name ="dashboard"),
         path('inventory/' , Inventory_view , name ="inventory"),
