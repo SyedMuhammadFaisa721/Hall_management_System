@@ -220,7 +220,7 @@ class staff(models.Model):
     def save(self , *args ,**kwargs):
                 if not self.staff_id:
                     last_booking = staff.objects.filter(
-                        staff_id__startswith = f'ST-'
+                        staff_id__startswith = 'ST-'
                     ).order_by("-staff_id").first()
                     if last_booking:
                         last_number = int(

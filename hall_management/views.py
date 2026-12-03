@@ -19,7 +19,7 @@ from axes.models import AccessAttempt
 from django.shortcuts import get_object_or_404, render , redirect
 from django.contrib.auth import login, logout
 from django.contrib.auth import get_user_model
-from django.contrib.auth.decorators import login_required, permission_required
+from django.contrib.auth.decorators import login_required
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.forms import SetPasswordForm
 from django.contrib.auth.models import Group
@@ -37,7 +37,6 @@ from django.http import Http404, HttpResponse, JsonResponse
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.db.models import Count, Q
-from django.db.models.functions import ExtractYear
 from django.db.models.functions import ExtractMonth, ExtractYear
 from django.core.paginator import Paginator
 from .models import (
@@ -1233,12 +1232,10 @@ def Availability_view(request):
     current_month = today.strftime('%B')
     current__month = today.month
     previous_month_date = today.replace(day=1) - timedelta(days=1)
-    previous_month = previous_month_date.month
     previous__month = previous_month_date.strftime('%B')
     current_year = today.year
     previous_year = current_year - 1
     status_confirmed = ['confirmed', 'Confirmed', 'confirm', 'Confirm' , 'Comfirmed']
-    status_advance = ['advance', 'Advance']
     status_pending = ['Pending', 'pending','unpaid','not paid' , 'Unpaid','Notpaid']
     status_cancelled = ['cancelled', 'Cancelled', 'Cancel', 'Cancel']
 
@@ -3177,21 +3174,5 @@ def invoice_detail(request, invoice_id):
 def hallmaster_login(request):
     return render(request, 'login.html')
 
-
-def tester(request):
-        today = timezone.now()
-        month = today.month
-        pre = today.strftime('%b')
-        next = month + 1
-        todays = datetime.now().month
-       # previous_month = today +1
-        previous_month_name = today.strftime("%b")
-        print(previous_month_name)
-        context = {
-            'pre':pre,
-            'next':next,
-            'today':today,
-        }
-        return render(request , "editbookingform.html" ,context)
 
 # Create your views here

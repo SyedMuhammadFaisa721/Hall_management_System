@@ -8,8 +8,8 @@
 	<meta name="description" content="Share feedback or report a concern to the HallMaster team.">
 	<title>Share a Concern | HallMaster</title>
 	<link rel="icon" type="image/svg+xml" href="{% static 'images/favicon.svg' %}?v=2">
-	<link rel="stylesheet" href="{% static 'css/user_complain_interface.css' %}?v=8">
-	<script defer src="{% static 'javascript/user_complain_interface.js' %}?v=7"></script>
+	<link rel="stylesheet" href="{% static 'css/user_complain_interface.css' %}?v=9">
+	<script defer src="{% static 'javascript/user_complain_interface.js' %}?v=8"></script>
 </head>
 <body>
 	<header class="site-header">
@@ -172,7 +172,7 @@
 											<button class="voice-button voice-button-remove" id="voice-record-remove" type="button" hidden>Discard recording</button>
 										</div>
 										<audio class="voice-preview" id="voice-record-preview" controls hidden></audio>
-										<p class="voice-note">Allow microphone access when asked. You can preview your recording before sending it with your complaint.</p>
+										<p class="voice-note">Maximum 20 MB · Recording limit: 3 minutes. Allow microphone access when asked, then preview your recording before sending.</p>
 										<input id="voice-recording-file" name="voice_complain" type="file" accept="audio/*" hidden disabled>
 									</div>
 								</div>
@@ -189,7 +189,7 @@
 								<span class="field-label">Attach a photo or document <span class="optional">Optional</span></span>
 								<label class="upload-control" for="attachment">
 									<span class="upload-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m-4 4 4-4 4 4"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg></span>
-									<span class="upload-copy"><strong id="attachment-name" role="status" aria-live="polite">Choose a file to attach</strong><small>JPG, PNG or PDF · Please avoid sharing documents with sensitive personal or payment information.</small></span>
+									<span class="upload-copy"><strong id="attachment-name" role="status" aria-live="polite">Choose a file to attach</strong><small>JPG, PNG or PDF · Maximum 10 MB · Please avoid sharing documents with sensitive personal or payment information.</small></span>
 									<input id="attachment" name="evidence" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf">
 								</label>
 							</div>

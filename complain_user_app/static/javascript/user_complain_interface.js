@@ -80,6 +80,8 @@ document.addEventListener('DOMContentLoaded', function () {
   const voiceDuration = document.getElementById('voice-record-duration');
   const voicePreview = document.getElementById('voice-record-preview');
   const maximumRecordingMs = 3 * 60 * 1000;
+  const maximumEvidenceBytes = 10 * 1024 * 1024;
+  const maximumVoiceBytes = 20 * 1024 * 1024;
 
   if (detailsField && detailsCount) {
     const updateDetailsCount = function () {
@@ -96,6 +98,15 @@ document.addEventListener('DOMContentLoaded', function () {
   if (attachmentField && attachmentName && uploadControl) {
     attachmentField.addEventListener('change', function () {
       const selectedFile = attachmentField.files && attachmentField.files[0];
+      if (selectedFile && selectedFile.size > maximumEvidenceBytes) {
+        attachmentField.value = '';
+        attachmentName.textContent = 'Evidence must be 10 MB or smaller';
+        uploadControl.classList.remove('has-file');
+        attachmentField.setCustomValidity('Evidence files must be 10 MB or smaller.');
+        attachmentField.reportValidity();
+        return;
+      }
+      attachmentField.setCustomValidity('');
       attachmentName.textContent = selectedFile ? selectedFile.name : 'Choose a file to attach';
       uploadControl.classList.toggle('has-file', Boolean(selectedFile));
     });
@@ -292,6 +303,11 @@ document.addEventListener('DOMContentLoaded', function () {
               'voice-complaint.' + fileExtension,
               { type: recordedType }
             );
+            if (recordingFile.size > maximumVoiceBytes) {
+              clearRecordingPreview();
+              voiceStatus.textContent = 'Recording is larger than 20 MB. Please make a shorter recording.';
+              return;
+            }
             const fileTransfer = new DataTransfer();
             fileTransfer.items.add(recordingFile);
             voiceFileField.files = fileTransfer.files;

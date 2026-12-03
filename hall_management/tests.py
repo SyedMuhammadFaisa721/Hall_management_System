@@ -5,7 +5,6 @@ from decimal import Decimal
 from smtplib import SMTPException
 from unittest.mock import patch
 
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core import mail

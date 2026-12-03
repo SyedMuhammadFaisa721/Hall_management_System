@@ -2,7 +2,7 @@ from django import forms
 from django.contrib.auth import get_user_model, password_validation
 from django.core.exceptions import ValidationError
 
-from .models import HallMasterUserPreferences, HallMasterWorkspaceSettings
+from .models import HallMasterWorkspaceSettings
 
 
 # START: Settings page backend forms

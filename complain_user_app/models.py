@@ -4,13 +4,17 @@ from django.db import models
 from django.utils import timezone
 
 
+EVIDENCE_MAX_SIZE_BYTES = 10 * 1024 * 1024
+VOICE_COMPLAIN_MAX_SIZE_BYTES = 20 * 1024 * 1024
+
+
 def validate_evidence_size(uploaded_file):
-    if uploaded_file.size > 10 * 1024 * 1024:
+    if uploaded_file.size > EVIDENCE_MAX_SIZE_BYTES:
         raise ValidationError('Evidence files must be 10 MB or smaller.')
 
 
 def validate_voice_complain_size(uploaded_file):
-    if uploaded_file.size > 20 * 1024 * 1024:
+    if uploaded_file.size > VOICE_COMPLAIN_MAX_SIZE_BYTES:
         raise ValidationError('Voice recordings must be 20 MB or smaller.')
 
 
