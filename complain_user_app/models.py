@@ -14,6 +14,37 @@ def validate_voice_complain_size(uploaded_file):
         raise ValidationError('Voice recordings must be 20 MB or smaller.')
 
 
+def validate_evidence_content(uploaded_file):
+    extension = uploaded_file.name.rsplit('.', 1)[-1].lower()
+    header = uploaded_file.read(12)
+    uploaded_file.seek(0)
+    valid = (
+        (extension in {'jpg', 'jpeg'} and header.startswith(b'\xff\xd8\xff'))
+        or (extension == 'png' and header.startswith(b'\x89PNG\r\n\x1a\n'))
+        or (extension == 'pdf' and header.startswith(b'%PDF-'))
+    )
+    if not valid:
+        raise ValidationError('The evidence file content does not match its file type.')
+
+
+def validate_voice_complain_content(uploaded_file):
+    extension = uploaded_file.name.rsplit('.', 1)[-1].lower()
+    header = uploaded_file.read(12)
+    uploaded_file.seek(0)
+    valid = (
+        (extension in {'m4a', 'mp4'} and header[4:8] == b'ftyp')
+        or (extension == 'mp3' and (
+            header.startswith(b'ID3')
+            or (len(header) > 1 and header[0] == 0xff and header[1] & 0xe0 == 0xe0)
+        ))
+        or (extension == 'ogg' and header.startswith(b'OggS'))
+        or (extension == 'wav' and header.startswith(b'RIFF') and header[8:12] == b'WAVE')
+        or (extension == 'webm' and header.startswith(b'\x1aE\xdf\xa3'))
+    )
+    if not valid:
+        raise ValidationError('The recording content does not match its file type.')
+
+
 class complain_box(models.Model):
     COMPLAINANT_TYPE_CHOICES = [
         ('event_guest', 'Event guest'),
@@ -48,6 +79,7 @@ class complain_box(models.Model):
         validators=[
             FileExtensionValidator(['jpg', 'jpeg', 'png', 'pdf']),
             validate_evidence_size,
+            validate_evidence_content,
         ],
     )
     user_contact = models.CharField(max_length=20, blank=True)
@@ -58,11 +90,13 @@ class complain_box(models.Model):
         validators=[
             FileExtensionValidator(['m4a', 'mp4', 'mp3', 'ogg', 'wav', 'webm']),
             validate_voice_complain_size,
+            validate_voice_complain_content,
         ],
     )
     happened_date = models.DateField(blank=True, null=True)
     complainant_type = models.CharField(max_length=20, choices=COMPLAINANT_TYPE_CHOICES, blank=True, default='')
     booking_reference = models.CharField(max_length=40, blank=True, default='')
+    submission_fingerprint = models.CharField(max_length=64, blank=True, db_index=True)
     happened_closest_match = models.CharField(max_length=100, choices=[
             ('Event Service', 'Event Service'),
             ('Food & Catering', 'Food & Catering'),

@@ -108,13 +108,15 @@
         </div>
         <strong class="stat-value">{{ booking_cancelled }}</strong>
         <div class="stat-foot">
-            {% if booking_cancelled_percentage >= 0 %}
+            {% if booking_cancelled_percentage == 0 %}
+              <span class="trend" style="color: #c4bcbc;">{{ booking_cancelled_percentage|floatformat:2 }}%</span>
+              <span>vs. last month</span>
+            {% elif booking_cancelled_percentage > 0 %}
              <span class="trend">&uarr; {{ booking_cancelled_percentage|floatformat:2 }}%</span>
              <span>vs. last month</span>
-            {% elif booking_cancelled_percentage < 0 %}
-             <span class="trend" style="color: #F87171;">&darr; {{ booking_cancelled_percentage|floatformat:2 }}%</span>
-             <span>vs. last month</span>
-             
+             {% elif booking_cancelled_percentage < 0 %}
+              <span class="trend" style="color: #F87171;">&darr; {{ booking_cancelled_percentage|floatformat:2 }}%</span>
+              <span>vs. last month</span>
             {% endif %}
         </div>
     </article>

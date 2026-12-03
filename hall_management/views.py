@@ -541,6 +541,12 @@ def format_report_chart_axis_label(amount):
     return f'{amount:,.0f}'
 
 
+def _percentage_change(current, previous):
+    if not previous:
+        return 100 if current else 0
+    return (current - previous) / previous * 100
+
+
 def build_booking_status_donut(total_count, status_counts):
     status_colors = (
         ('Confirmed', 'confirmed', '#55c58a'),
@@ -797,18 +803,15 @@ def log_out(request):
 @login_required(login_url='login')
 def dashboard(request):
     # Dashboard backend code starts here: prepare monthly revenue for the dashboard graph.
-    today = timezone.now().date()
+    today = timezone.localdate()
     month_start = today.replace(day=1)
     next_month = (month_start + timedelta(days=32)).replace(day=1)
     previous_day = today - timedelta(days = 1)
-    current_month = datetime.now().month
-    current_year = datetime.now().year
-    if current_month == 1:
-        previous_month = 12
-        previous_year = current_year - 1
-    else:
-        previous_month = current_month -1
-        previous_year =  current_year
+    current_month = today.month
+    current_year = today.year
+    previous_month_date = month_start - timedelta(days=1)
+    previous_month = previous_month_date.month
+    previous_year = previous_month_date.year
     previous__year = current_year - 1
     upcoming_event = newbooking.objects.filter(event_date__gte = today).order_by('event_date')[:4]
     today_event_count = newbooking.objects.filter(created_at = today).count()
@@ -816,35 +819,29 @@ def dashboard(request):
     dashboard_booking_list = newbooking.objects.all().order_by('-booking_id')[:6]
     total_bookings = newbooking.objects.count()
     yesterday_booking = newbooking.objects.filter(created_at = previous_day).count()
-    if today_event_count == 0 :
-        today_booking_percentage = 0
-    elif yesterday_booking <= 0 :
-        today_booking_percentage = 100
-    else:
-        today_booking_percentage = ((today_event_count - yesterday_booking) / yesterday_booking)* 100 
+    today_booking_percentage = _percentage_change(today_event_count, yesterday_booking)
     total_booking = newbooking.objects.filter(created_at__month = current_month , created_at__year = current_year ).count()
-    total_booking_previous = newbooking.objects.filter(created_at__month = previous_month , created_at__year = previous_year ).count()
-    if total_booking_previous <= 0 :
-        total_booking_percentage = 100
-    else:
-        total_booking_percentage= ((total_booking - total_booking_previous) / total_booking_previous) * 100
+    total_booking_previous = newbooking.objects.filter(
+        created_at__month=previous_month,
+        created_at__year=previous_year,
+    ).count()
+    total_booking_percentage = _percentage_change(total_booking, total_booking_previous)
     status_confirmed = ['confirmed', 'Confirmed', 'confirm', 'Confirm' , 'Comfirmed' , 'Advance' , 'advance']
     total_revenue = newbooking.objects.filter(status__in = status_confirmed , event_date__year = current_year).aggregate(Sum('hall_price'))['hall_price__sum'] or 0
     total_revenue_previous = newbooking.objects.filter(status__in = status_confirmed , event_date__year = previous__year).aggregate(Sum('hall_price'))['hall_price__sum'] or 0
     if total_revenue == 0:
         total_revenue_percentage = 0
-    elif total_revenue_previous < 0 :
-        total_revenue_percentage = 100
     else:
-        total_revenue_percentage = ((total_revenue -  total_revenue_previous)/ total_revenue_previous) * 100
+        total_revenue_percentage = _percentage_change(total_revenue, total_revenue_previous)
     booking_created_confirm = newbooking.objects.filter(status__in = status_confirmed , created_at__month = current_month , created_at__year = current_year).count()
     booking_created_confirm_previous = newbooking.objects.filter(status__in = status_confirmed , created_at__month = previous_month , created_at__year = previous__year).count()
     if booking_created_confirm == 0:
         booking_created_confirm_percentage = 0
-    elif booking_created_confirm_previous <= 0:
-        booking_created_confirm_percentage = 100
     else:
-        booking_created_confirm_percentage = ((booking_created_confirm - booking_created_confirm_previous) / booking_created_confirm_previous) * 100
+        booking_created_confirm_percentage = _percentage_change(
+            booking_created_confirm,
+            booking_created_confirm_previous,
+        )
     status_pending = ['Pending', 'pending','unpaid','not paid' , 'Unpaid','Notpaid']
     pending_payment = newbooking.objects.filter(status__in=status_pending , created_at__month = current_month , created_at__year =current_year ).aggregate(Sum('hall_price'))['hall_price__sum'] or 0
     pending_payment_count = newbooking.objects.filter(status__in = status_pending , created_at__month = current_month , created_at__year = current_year).count()
@@ -937,27 +934,50 @@ def dashboard(request):
 
 @login_required(login_url='login')
 def booking_view(request):
-    today = timezone.now().date()
-    current_month = datetime.today().month
-    previous_month = current_month -1
-    current_year = datetime.today().year
-    previous_year = current_year - 1
+    today = timezone.localdate()
+    current_month = today.month
+    current_year = today.year
+    previous_month_date = today.replace(day=1) - timedelta(days=1)
     booking_status = ['confirmed','confirm', 'Confirmed','Confirm']
     booking_status_pending = ['pending','Pending', 'notconfirmed','NotConfirm']
     booking_total = newbooking.objects.filter(event_date__month = current_month , event_date__year  = current_year).count()
-    total_booking_previous = newbooking.objects.filter(event_date__month = previous_month , event_date__year = current_year).count()
-    total_booking_percentage = ((booking_total - total_booking_previous)/ total_booking_previous)* 100 
+    total_booking_previous = newbooking.objects.filter(
+        event_date__month=previous_month_date.month,
+        event_date__year=previous_month_date.year,
+    ).count()
+    total_booking_percentage = _percentage_change(booking_total, total_booking_previous)
     confirmed_booking= newbooking.objects.filter(event_date__month = current_month , event_date__year = current_year ,status__in = booking_status).count() 
-    confirmed_booking_previous= newbooking.objects.filter(event_date__month = previous_month , event_date__year = current_year , status__in = booking_status).count()
-    percentage = ((confirmed_booking - confirmed_booking_previous) / confirmed_booking_previous) * 100 or 0
+    confirmed_booking_previous = newbooking.objects.filter(
+        event_date__month=previous_month_date.month,
+        event_date__year=previous_month_date.year,
+        status__in=booking_status,
+    ).count()
+    percentage = _percentage_change(confirmed_booking, confirmed_booking_previous)
     pending_booking = newbooking.objects.filter(status__in = booking_status_pending , event_date__month = current_month , event_date__year = current_year).count() 
     
-    pending_booking_previous = newbooking.objects.filter(event_date__month = previous_month , event_date__year = current_year ,status__in = booking_status_pending).count()
-    pending_booking_percentage = ((pending_booking - pending_booking_previous) / pending_booking_previous) * 100 or 0
-    booking_cancelled = newbooking.objects.filter(event_date__month = current_month , status = 'cancelled').count()
-    booking_cancelled_previous = newbooking.objects.filter(event_date__month = previous_month , status = 'cancelled').count()
-    booking_cancelled_percentage = ((booking_cancelled - booking_cancelled_previous) /booking_cancelled_previous) * 100 or 0
-
+    pending_booking_previous = newbooking.objects.filter(
+        event_date__month=previous_month_date.month,
+        event_date__year=previous_month_date.year,
+        status__in=booking_status_pending,
+    ).count()
+    pending_booking_percentage = _percentage_change(
+        pending_booking,
+        pending_booking_previous,
+    )
+    booking_cancelled = newbooking.objects.filter(
+        event_date__month=current_month,
+        event_date__year=current_year,
+        status__iexact='cancelled',
+    ).count()
+    booking_cancelled_previous = newbooking.objects.filter(
+        event_date__month=previous_month_date.month,
+        event_date__year=previous_month_date.year,
+        status__iexact='cancelled',
+    ).count()
+    booking_cancelled_percentage = _percentage_change(
+        booking_cancelled,
+        booking_cancelled_previous,
+    )
     search = request.GET.get('search', '')
     booking_status_filter = request.GET.get('status', '')
     booking_date = request.GET.get('event_date', '')
@@ -1395,24 +1415,35 @@ def Payments_view(request):
     payment_details = payment.objects.all().order_by('-created_at','-payment_id')
     search = request.GET.get('search' , '')
     payment_method = request.GET.get('method')
-    today = datetime.now()
+    today = timezone.localdate()
     current_month = today.strftime('%b')
-    current__month = date.today().month
-    previous_month = current__month - 1
-    current_year = date.today().year
+    current__month = today.month
+    previous_month_date = today.replace(day=1) - timedelta(days=1)
+    previous_month = previous_month_date.month
+    current_year = today.year
     previous_year = current_year - 1
     
     status=['paid' ,'Paid','advance', 'Advance','advance']
     today_collection = payment.objects.filter(payment_date = today , payment_status__in = status).aggregate(Sum('amount'))['amount__sum'] or 0
     month_collection = payment.objects.filter(payment_date__month = current__month ,payment_date__year = current_year , payment_status__in = status ).aggregate(Sum('amount'))['amount__sum'] or 0
-    previous_month_collection = payment.objects.filter(payment_date__month = previous_month ,payment_date__year = current_year , payment_status__in = status ).aggregate(Sum('amount'))['amount__sum'] or 0
+    previous_month_collection = payment.objects.filter(
+        payment_date__month=previous_month,
+        payment_date__year=previous_month_date.year,
+        payment_status__in=status,
+    ).aggregate(Sum('amount'))['amount__sum'] or 0
     pending_status = ['Pending' , 'pending']
     pending_collection = payment.objects.filter(payment_date__month = current__month , payment_status__in = pending_status).aggregate(Sum('amount'))['amount__sum'] or 0
     pending_count = payment.objects.filter(payment_status__in = pending_status).count()
     total_collection = payment.objects.filter(payment_date__year = current_year).aggregate(Sum('amount'))['amount__sum'] or 0
     pre_total_collection = payment.objects.filter(payment_date__year = previous_year).aggregate(Sum('amount'))['amount__sum'] or 0
-    year_colloection_in_precentage = ((total_collection-pre_total_collection) / pre_total_collection ) * 100 if pre_total_collection else 0
-    monthly_colloection_in_precentage = ((month_collection-previous_month_collection) / previous_month_collection ) * 100 if previous_month_collection else 0
+    if pre_total_collection == 0:
+        year_colloection_in_precentage = 100
+    else:
+        year_colloection_in_precentage = ((total_collection-pre_total_collection) / pre_total_collection ) * 100 if pre_total_collection else 0
+    monthly_colloection_in_precentage = _percentage_change(
+        month_collection,
+        previous_month_collection,
+    )
     if search:
         payment_obj = payment.objects.filter(
             Q(payment_id__icontains = search)|
@@ -1679,20 +1710,30 @@ def Invoices_view(request):
 @login_required(login_url='login')
 def Expenses_view(request):
     total_expenses = expense.objects.aggregate(Sum('amount'))['amount__sum'] or 0
-    today = datetime.now()
+    today = timezone.localdate()
     current__month = today.strftime('%B')
-    current_month = date.today().month
-    current_year = date.today().year
+    current_month = today.month
+    current_year = today.year
     previous_year = current_year - 1
+    previous_month_date = today.replace(day=1) - timedelta(days=1)
     confirm_status = ['Paid' ,'paid', 'advance']
     pending_status = ['pending','Pending']
     yearly_expenses = expense.objects.filter(date__year = current_year , status__in = confirm_status).aggregate(Sum('amount'))['amount__sum'] or 0
     yearly_expenses_previous = expense.objects.filter(date__year = previous_year , status__in = confirm_status).aggregate(Sum('amount'))['amount__sum'] or 0
-    yearly_expenses_per = ((yearly_expenses-yearly_expenses_previous) / yearly_expenses_previous) * 100 or 0
-    previous_month = current_month - 1
+    if yearly_expenses_previous == 0:
+        yearly_expenses_per = 100
+    else:
+        yearly_expenses_per = ((yearly_expenses-yearly_expenses_previous) / yearly_expenses_previous) * 100 or 0
     monthly_expenses = expense.objects.filter(date__month = current_month, date__year = current_year, status__in = confirm_status).aggregate(Sum('amount'))['amount__sum'] or 0
-    monthly_expenses_previous = expense.objects.filter(date__month = previous_month,date__year = current_year, status__in =confirm_status).aggregate(Sum('amount'))['amount__sum'] or 0
-    monthly_expenses_per =(( monthly_expenses - monthly_expenses_previous) / monthly_expenses_previous) * 100 or 0
+    monthly_expenses_previous = expense.objects.filter(
+        date__month=previous_month_date.month,
+        date__year=previous_month_date.year,
+        status__in=confirm_status,
+    ).aggregate(Sum('amount'))['amount__sum'] or 0
+    monthly_expenses_per = _percentage_change(
+        monthly_expenses,
+        monthly_expenses_previous,
+    )
     monthly_expenses_pending = expense.objects.filter(date__month = current_month, status__in = pending_status).aggregate(Sum('amount'))['amount__sum'] or 0
     calculate_pending = expense.objects.filter(status__in = pending_status ).count()
     largest_expense = expense.objects.all().aggregate(Max('amount'))['amount__max'] or 0
@@ -1863,23 +1904,19 @@ def Reports_view(request):
     #Dashboard report backend logic starts here
     booking_count = newbooking.objects.filter(event_date__month=current__month, event_date__year=current_year).count()
     bookingcount_previous = newbooking.objects.filter(event_date__month=previous_month, event_date__year=previous_month_date.year).count()
-    if bookingcount_previous <= 0:
-        booking_count_percentage = 100
-    if booking_count <= 0:
-        booking_count_percentage = 0
-    else:
-        booking_count_percentage = ((booking_count - bookingcount_previous) / bookingcount_previous) * 100
+    booking_count_percentage = _percentage_change(
+        booking_count,
+        bookingcount_previous,
+    )
     booking_created_count = newbooking.objects.filter(created_at__month=current__month, created_at__year=current_year).count()
     booking_created_count_previous = newbooking.objects.filter(created_at__month=previous_month, created_at__year=previous_month_date.year).count()
     total_revenue_current_month = newbooking.objects.filter( event_date__month=current__month, event_date__year=current_year).aggregate(Sum('hall_price'))['hall_price__sum'] or 0
     current_month_revenue_display = format_report_payment_amount(total_revenue_current_month)
     previous_month_revenue = newbooking.objects.filter(event_date__month=previous_month, event_date__year=previous_month_date.year).aggregate(Sum('hall_price'))['hall_price__sum'] or 0
-    if previous_month_revenue == 0:
-        total_revenue_percentage = 100
-    elif total_revenue_current_month == 0:
-        total_revenue_percentage = 0
-    else:
-        total_revenue_percentage = ((total_revenue_current_month - previous_month_revenue) / previous_month_revenue) * 100 
+    total_revenue_percentage = _percentage_change(
+        total_revenue_current_month,
+        previous_month_revenue,
+    )
     status_confirm = ['confirmed', 'Confirmed', 'confirm', 'Confirm' , 'Comfirmed' , 'Advance' , 'advance']
     received_payment_current_month = newbooking.objects.filter(status__in  =status_confirm, event_date__month=current__month, event_date__year=current_year).aggregate(Sum('hall_price'))['hall_price__sum'] or 0
     received_payment_current_month_display = format_report_payment_amount(received_payment_current_month)
@@ -1887,12 +1924,10 @@ def Reports_view(request):
     current_month_expense = expense.objects.filter(date__month=current__month, date__year=current_year, status__in = ['Paid' ,'paid', 'advance']).aggregate(Sum('amount'))['amount__sum'] or 0
     current_month_expense_display = format_report_payment_amount(current_month_expense)
     previous_month_expense = expense.objects.filter(date__month=previous_month, date__year=previous_month_date.year, status__in = ['Paid' ,'paid', 'advance']).aggregate(Sum('amount'))['amount__sum'] or 0
-    if previous_month_expense == 0:
-        current_month_expense_percentage = 100
-    elif current_month_expense == 0:
-        current_month_expense_percentage = -100
-    else:
-        current_month_expense_percentage = ((current_month_expense - previous_month_expense) / previous_month_expense) * 100
+    current_month_expense_percentage = _percentage_change(
+        current_month_expense,
+        previous_month_expense,
+    )
     net_profit_current_month = received_payment_current_month - current_month_expense
     net_profit_current_month_display = format_report_payment_amount(net_profit_current_month)
     protif_margin = (net_profit_current_month / received_payment_current_month) * 100 if received_payment_current_month else 0

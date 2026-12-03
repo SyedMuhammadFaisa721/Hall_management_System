@@ -30,7 +30,7 @@ from .models import (
     payment,
     staff,
 )
-from .views import _build_invoice, _build_invoice_pdf
+from .views import _build_invoice, _build_invoice_pdf, _percentage_change
 
 
 class LocalRunserverConfigurationTests(SimpleTestCase):
@@ -1001,6 +1001,102 @@ class ReportsViewTests(TestCase):
         self.assertEqual(response.context['overall_occupancy'], 2)
         self.assertEqual(response.context['portion_A_b_occupancy'], 2)
         self.assertEqual(response.context['portion_a_occupancy'], 0)
+
+
+class ZeroPreviousMonthMetricTests(TestCase):
+    def setUp(self):
+        user = get_user_model().objects.create_user(
+            username='zero-previous-month-test',
+            password='test-password',
+        )
+        self.client.force_login(user)
+
+    def test_percentage_change_handles_zero_previous_values(self):
+        self.assertEqual(_percentage_change(0, 0), 0)
+        self.assertEqual(_percentage_change(12, 0), 100)
+        self.assertEqual(_percentage_change(0, 12), -100)
+
+    def test_metric_pages_render_when_previous_month_has_no_data(self):
+        expected_metrics = {
+            'dashboard': ('total_booking_percentage', 'total_revenue_percentage'),
+            'bookings': (
+                'total_booking_percentage',
+                'percentage',
+                'pending_booking_percentage',
+                'booking_cancelled_percentage',
+            ),
+            'payments': ('monthly_colloection_in_precentage',),
+            'expenses': ('monthly_expenses_per',),
+            'reports': (
+                'booking_count_percentage',
+                'total_revenue_percentage',
+                'current_month_expense_percentage',
+            ),
+        }
+        with patch(
+            'hall_management.views.timezone.localdate',
+            return_value=date(2026, 1, 15),
+        ):
+            for page, metric_keys in expected_metrics.items():
+                with self.subTest(page=page):
+                    response = self.client.get(reverse(page))
+                    self.assertEqual(response.status_code, 200)
+                    for metric_key in metric_keys:
+                        self.assertEqual(response.context[metric_key], 0)
+
+    def test_metric_pages_handle_current_values_with_zero_previous_month(self):
+        current_month = date(2026, 1, 15)
+        booking = newbooking.objects.create(
+            customer_name='Current Month Customer',
+            phone_number='03001234567',
+            customer_email='current-month@example.com',
+            event_name='Current Month Event',
+            event_type='Wedding',
+            event_date=current_month,
+            event_guest=50,
+            hall_price=1000,
+            status='Confirmed',
+            event_time='Day',
+        )
+        newbooking.objects.filter(pk=booking.pk).update(created_at=current_month)
+        payment.objects.create(
+            booking=booking,
+            payment_date=current_month,
+            method='cash',
+            amount=Decimal('250.00'),
+            refference_num='CURRENT-MONTH-PAYMENT',
+            payment_status='Paid',
+        )
+        expense.objects.create(
+            expense_title='Current month expense',
+            expense_category='Electricity',
+            date=current_month,
+            amount=500,
+            paid_by='Test user',
+            status='Paid',
+        )
+
+        with patch(
+            'hall_management.views.timezone.localdate',
+            return_value=current_month,
+        ):
+            expected_metrics = {
+                'dashboard': ('total_booking_percentage', 'total_revenue_percentage'),
+                'bookings': ('total_booking_percentage', 'percentage'),
+                'payments': ('monthly_colloection_in_precentage',),
+                'expenses': ('monthly_expenses_per',),
+                'reports': (
+                    'booking_count_percentage',
+                    'total_revenue_percentage',
+                    'current_month_expense_percentage',
+                ),
+            }
+            for page, metric_keys in expected_metrics.items():
+                with self.subTest(page=page):
+                    response = self.client.get(reverse(page))
+                    self.assertEqual(response.status_code, 200)
+                    for metric_key in metric_keys:
+                        self.assertEqual(response.context[metric_key], 100)
 
 
 class DashboardAvailabilityTests(TestCase):

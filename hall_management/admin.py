@@ -15,8 +15,12 @@ class complain_boxAdmin(admin.ModelAdmin):
     list_display = ('complain_id', 'customer_name', 'subject','created_at')
     list_filter = ('status', 'created_at')
     search_fields = ('complain_id', 'customer_name', 'customer_email', 'subject')
+class bookingAdmin(admin.ModelAdmin):
+    list_display = ('booking_id', 'customer_name', 'event_date', 'status')
+    list_filter = ('status', 'event_date')
+    search_fields = ('booking_id', 'customer_name', 'customer_email')
 
-admin.site.register(newbooking)
+admin.site.register(newbooking, bookingAdmin)
 admin.site.register(staff)
 admin.site.register(expense)
 admin.site.register(InventoryCategory)
